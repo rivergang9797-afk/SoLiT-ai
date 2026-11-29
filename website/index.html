@@ -32,7 +32,7 @@
     .hero .button { margin-top:20px; }
     .hero-actions { display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:40px; }
     .hero-actions .button { margin:0!important; }
-    .hero-actions .experience-button { border:2px solid #fff;border-radius:999px;box-shadow:0 0 0 1px #91b7a0,0 0 10px 2px #28634e35;animation:home-demo-glow 1.7s ease-in-out infinite; }
+    .hero-actions .experience-button { border:2px solid #fff;border-radius:999px;box-shadow:0 0 0 2px #91b7a0,0 0 12px 3px #28634e45;animation:home-demo-glow 1.7s ease-in-out infinite; }
     .note { background:var(--white); border:1px solid var(--line); border-radius:8px; padding:30px; box-shadow:0 10px 24px #292b2208; }
     .note-top { display:flex; justify-content:space-between; gap:12px; border-bottom:1px solid var(--line); padding-bottom:14px; font-size:12px; }
     .question { background:#f1f3ed; padding:16px; border-radius:6px; margin:24px 0; }
@@ -54,6 +54,10 @@
     form .button { width:100%; }
     button:disabled { opacity:.6; cursor:wait; }
     #form-status { margin:12px 0 0; min-height:24px; font-size:14px; color:#8c342c; }
+    .signup-offer { margin:22px 0 16px; padding:16px 18px; border:1px solid #b9cdbb; border-left:4px solid var(--green); border-radius:7px; background:var(--white); }
+    .signup-offer span { display:block; color:var(--green); font-size:13px; font-weight:800; }
+    .signup-offer strong { display:block; margin-top:5px; color:var(--ink); font-size:16px; line-height:1.55; }
+    .signup-offer .signup-offer-secondary { margin-top:14px; color:var(--green); font-size:13px; font-weight:800; }
     .privacy { font-size:12px; color:#61716b; }
     footer { padding:26px 0; font-size:12px; color:#61716b; }
     .footer-row { display:flex; justify-content:space-between; gap:20px; }
@@ -186,7 +190,7 @@
     .try-card p { color:#61716b; font-size:14px; flex:1; }
     .try-card a { color:var(--green); font-weight:700; text-decoration:underline; text-underline-offset:4px; }
     .try-card:first-child a { display:inline-flex; align-items:center; padding:9px 15px; border:2px solid #fff; border-radius:999px; background:var(--green); color:#fff; text-decoration:none; box-shadow:0 0 0 1px #91b7a0,0 0 10px 2px #28634e35; animation:home-demo-glow 1.7s ease-in-out infinite; }
-    @keyframes home-demo-glow { 0%,100% { box-shadow:0 0 0 1px #91b7a0,0 0 8px 1px #28634e28; } 50% { box-shadow:0 0 0 2px #6e9a7c,0 0 17px 6px #28634e55; } }
+    @keyframes home-demo-glow { 0%,100% { box-shadow:0 0 0 2px #91b7a0,0 0 10px 2px #28634e3a; } 50% { box-shadow:0 0 0 3px #6e9a7c,0 0 20px 7px #28634e68; } }
     @media(prefers-reduced-motion:reduce) { .site-nav .nav-link.app-entry.demo-entry,.try-card:first-child a,.hero-actions .experience-button { animation:none; box-shadow:0 0 0 2px #91b7a0; } }
     @media(max-width:720px) { header nav { flex-wrap:wrap; gap:8px; padding-top:10px; padding-bottom:10px; } .site-nav { width:100%; gap:8px; justify-content:space-between; } .site-nav .nav-link { font-size:11px; } .site-nav .nav-link.app-entry { padding:5px 7px; } .try-grid { grid-template-columns:1fr; } .try-service { padding:36px 0; } }
 
@@ -259,7 +263,7 @@
     <section class="hero wrap" aria-labelledby="hero-title">
       <div>
         <p class="eyebrow">고등수학 및 수능수학 강사·학원 대상</p>
-        <h1 id="hero-title"><span>강의는 선생님이,</span><span>이후의 학습은 SoLiT이 함께합니다.</span></h1>
+        <h1 id="hero-title"><span>강의는 선생님이,</span><span>이후의 학습은 SoLiT가 함께합니다.</span></h1>
         <p class="hero-empathy">모든 문제를 직접 설명해 줄 순 없으니까.</p>
         <p class="muted">강의에서 다룬 개념과 풀이 전략을 바탕으로 수강생의 질문에 답하여,<br>배운 내용을 스스로 문제에 적용할 수 있도록 돕는 강의 기반 AI 튜터입니다.</p>
         <div class="hero-actions"><a class="button" href="#signup">출시되면 알려주세요</a><a class="button experience-button" href="app.html#demo">체험해보기 →</a></div>
@@ -304,9 +308,9 @@
       <h2 id="features-title">학생에겐 풀이 적용의 길을,<br>강사·학원에겐 비용 절감의 기회를.</h2>
       <div class="steps">
         <article class="step"><span>01 / 강의 가치의 확장</span><h3>수업에서 끝나던 배움을,<br>수업 이후까지 이어갑니다.</h3><p>강의에서 배운 개념과 풀이 전략을 학생의 문제 질문에 적용해 답하며, 배운 내용이 새로운 문제 풀이로 이어지도록 돕습니다.</p></article>
-        <article class="step"><span>02 / 강의 상품의 차별화</span><h3>AI 튜터가 포함된 강의 상품</h3><p>강의 내용을 반영한 AI 튜터 SoLiT을 더해, 수업 이후까지 이어지는 학습 지원을 강의 상품의 차별점으로 만들 수 있습니다.</p></article>
-        <article class="step"><span>03 / 학생의 질문</span><h3>질문하기 어려웠던 순간에도</h3><p>강사·조교에게 직접 묻기 부담스럽거나 빠른 답변이 필요했던 학생도,<br>문제 사진만으로 간편하게 질문할 수 있습니다.</p></article>
-        <article class="step"><span>04 / 강사·학원의 비용</span><h3>질의응답 부담과 비용 절감</h3><p>강의 내용을 바탕으로 SoLiT이 수강생의 질문에 답해, 질의응답에 쓰이는 시간과 비용을 줄입니다.<br>강사는 강의 자체에 더 집중할 수 있습니다.</p><button class="cost-toggle" type="button" aria-expanded="false" aria-controls="cost-calculator">비용 절감 효과 계산해보기 <span aria-hidden="true">＋</span></button></article>
+        <article class="step"><span>02 / 강의 상품의 차별화</span><h3>AI 튜터가 포함된 강의 상품</h3><p>강의 내용을 반영한 AI 튜터 SoLiT를 더해, 수업 이후까지 이어지는 학습 지원을 강의 상품의 차별점으로 만들 수 있습니다.</p></article>
+        <article class="step"><span>03 / 학생의 질문</span><h3>질문하기 어려웠던 순간에도</h3><p>강사·조교에게 직접 묻기 부담스러웠던 학생도, 빠른 답변이 필요했던 학생도,<br>SoLiT에게 문제 사진만으로 간편하게 질문할 수 있습니다.</p></article>
+        <article class="step"><span>04 / 강사·학원의 비용</span><h3>질의응답 부담과 비용 절감</h3><p>강의 내용을 바탕으로 SoLiT가 수강생의 질문에 답해, 질의응답에 쓰이는 시간과 비용을 줄입니다.<br>강사는 강의 자체에 더 집중할 수 있습니다.</p><button class="cost-toggle" type="button" aria-expanded="false" aria-controls="cost-calculator">비용 절감 효과 계산해보기 <span aria-hidden="true">＋</span></button></article>
       </div>
       <section class="cost-calculator" id="cost-calculator" hidden aria-labelledby="cost-title">
         <div class="cost-heading">
@@ -362,8 +366,9 @@
       <div class="wrap signup-grid">
         <div>
           <p class="eyebrow">BE THE FIRST TO KNOW</p>
-          <h2 id="signup-title">이런 AI가 필요하다면,<br>출시 소식을 받아보세요.</h2>
-          <p class="muted">이메일을 남겨주시면 서비스 오픈 시 알려드릴게요.<br>SoLiT에 원하는 추가 기능이 있다면 들려주세요.</p>
+          <h2 id="signup-title">체험 기간과 출시 소식을 안내해드릴게요.</h2>
+          <div class="signup-offer"><span>혜택 1 · 체험 기간</span><strong>강의 3개 등록 · 수강생 5명 등록<br>학생 1명당 질문 10개 무료 제공</strong><span class="signup-offer-secondary">혜택 2 · 정식 출시</span><strong>두 달간 20% 할인</strong></div>
+          <p class="muted">체험 기간이 시작되면 안내해드리고, 정식 출시 소식도 보내드릴게요.<br>SoLiT에 원하는 추가 기능이 있다면 들려주세요.</p>
         </div>
         <form id="signup-form">
           <label for="submit-email">출시 알림을 받으실 이메일</label>

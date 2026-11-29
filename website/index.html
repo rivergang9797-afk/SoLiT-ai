@@ -8,7 +8,7 @@
   <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
   <style>
-    :root { --ink:#203b35; --green:#28634e; --paper:#faf9f5; --line:#dce3dc; }
+    :root { --ink:#1c302b; --green:#245540; --paper:#eae7de; --white:#fcfaf4; --line:#c9c2b2; }
     * { box-sizing:border-box; }
     html { scroll-behavior:smooth; }
     body { margin:0; background:var(--paper); color:var(--ink); font-family:Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; line-height:1.7; word-break:keep-all; }
@@ -17,10 +17,10 @@
     button,a,input,textarea { -webkit-tap-highlight-color:transparent; }
     :focus-visible { outline:3px solid #af8b37; outline-offset:4px; }
     .wrap { width:min(1040px,calc(100% - 48px)); margin:auto; }
-    header { border-bottom:1px solid var(--line); }
+    header { border-bottom:0; background:#183a31; color:#f5f2e9; }
     nav { min-height:80px; display:flex; align-items:center; justify-content:space-between; gap:16px; }
     .brand { font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif; font-size:25px; font-weight:850; letter-spacing:-1.5px; line-height:1.3; }
-    .brand span { font-size:12px; font-weight:400; letter-spacing:.3px; display:block; margin-top:3px; line-height:1.5; }
+    .brand span { font-size:12px; font-weight:400; letter-spacing:.3px; display:block; margin-top:3px; line-height:1.5; color:#c4c9bd; }
     .nav-link { font-size:14px; border-bottom:1px solid var(--green); }
     .hero { padding:72px 0 64px; display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,1fr); gap:48px; align-items:center; }
     .eyebrow { font-size:12px; font-weight:700; letter-spacing:2px; color:var(--green); }
@@ -30,7 +30,10 @@
     .muted { color:#61716b; }
     .button { display:inline-block; background:var(--green); color:white; border:0; border-radius:6px; padding:13px 23px; font-weight:700; cursor:pointer; }
     .hero .button { margin-top:20px; }
-    .note { background:#fff; border:1px solid var(--line); border-radius:10px; padding:30px; box-shadow:0 14px 40px #203b3508; }
+    .hero-actions { display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:40px; }
+    .hero-actions .button { margin:0!important; }
+    .hero-actions .experience-button { border:2px solid #fff;border-radius:999px;box-shadow:0 0 0 1px #91b7a0,0 0 10px 2px #28634e35;animation:home-demo-glow 1.7s ease-in-out infinite; }
+    .note { background:var(--white); border:1px solid var(--line); border-radius:8px; padding:30px; box-shadow:0 10px 24px #292b2208; }
     .note-top { display:flex; justify-content:space-between; gap:12px; border-bottom:1px solid var(--line); padding-bottom:14px; font-size:12px; }
     .question { background:#f1f3ed; padding:16px; border-radius:6px; margin:24px 0; }
     .answer { border-left:3px solid #92b39b; padding-left:18px; }
@@ -105,7 +108,7 @@
 
     /* First-screen balance: two-line headline beside a viewport-sized demo. */
     .wrap { width:min(1200px,calc(100% - 64px)); }
-    nav { min-height:64px; }
+    nav { height:64px; min-height:64px; }
     .hero { grid-template-columns:minmax(0,1.12fr) minmax(0,1fr); gap:48px; padding:24px 0 28px; min-height:calc(100svh - 65px); }
     .hero h1 { font-size:clamp(27px,3.5vw,46px); line-height:1.3; letter-spacing:-1.6px; margin:20px 0 24px; }
     .hero .muted { font-size:15px; line-height:1.75; }
@@ -140,9 +143,12 @@
     /* Leave room for the first AI reply below the question image. */
     .chat-preview { height:clamp(480px,calc(100svh - 140px),680px); }
     .hero .button { margin-top:40px; }
+    .hero-actions { margin-top:40px; }
     @media(max-width:720px) {
       .chat-preview { height:620px; }
       .hero .button { margin-top:28px; }
+      .hero-actions { margin-top:28px;gap:10px; }
+      .hero-actions .button { padding:11px 15px;font-size:13px; }
     }
 
     .chat-scroll-shell { position:relative; flex:1 1 auto; min-height:0; }
@@ -160,24 +166,28 @@
     .launch-note { font-size:12px; color:#61716b; margin:12px 0 0; }
 
     .benefits-link { display:block; width:fit-content; margin-top:22px; font-size:18px; font-weight:800; color:var(--green); text-decoration:underline; text-underline-offset:4px; }
-    .value-section { background:#eaf0e8; border-top:0; padding:48px 0 52px; scroll-margin-top:24px; }
+    .value-section { background:#e7e5da; border-top:0; padding:48px 0 52px; scroll-margin-top:24px; }
     .value-section h2 { font-size:clamp(26px,3vw,38px); margin-bottom:28px; }
-    .value-section .steps { margin-top:0; gap:20px; }
-    .value-section .step { background:#fff; border:1px solid #ceddce; border-radius:10px; padding:24px; }
+    .value-section .steps { grid-template-columns:repeat(2,1fr); margin-top:0; gap:20px; }
+    .value-section .step { background:#f8f6ef; border:1px solid #d5d0c3; border-radius:8px; padding:24px; }
     .value-section .step h3 { font-size:22px; color:var(--green); }
     .value-section .step p { color:#43594f; margin-bottom:0; }
-    @media(max-width:720px) { .value-section { padding:36px 0; } .value-section .step { padding:20px; } }
+    @media(max-width:720px) { .value-section { padding:36px 0; } .value-section .steps { grid-template-columns:1fr; } .value-section .step { padding:20px; } }
     .site-nav { display:flex; align-items:center; gap:18px; flex-wrap:wrap; justify-content:flex-end; }
     .site-nav .nav-link { white-space:nowrap; }
     .site-nav .nav-link.app-entry { border:1px solid var(--line); border-radius:6px; padding:7px 11px; text-decoration:none; }
+    .site-nav .nav-link.app-entry.demo-entry { border:2px solid #fff; border-radius:999px; padding:6px 12px; background:var(--green); color:#fff; box-shadow:0 0 0 1px #91b7a0,0 0 10px 2px #28634e35; animation:home-demo-glow 1.7s ease-in-out infinite; }
     .try-service { padding:48px 0 56px; }
     .try-service h2 { margin-bottom:8px; }
     .try-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; margin-top:25px; }
-    .try-card { display:flex; flex-direction:column; align-items:flex-start; padding:23px; background:#fff; border:1px solid var(--line); border-radius:10px; }
+    .try-card { display:flex; flex-direction:column; align-items:flex-start; padding:23px; background:var(--white); border:1px solid var(--line); border-radius:8px; }
     .try-card span { color:var(--green); font-size:11px; font-weight:700; letter-spacing:1px; }
     .try-card h3 { margin:10px 0 8px; font-size:19px; }
     .try-card p { color:#61716b; font-size:14px; flex:1; }
     .try-card a { color:var(--green); font-weight:700; text-decoration:underline; text-underline-offset:4px; }
+    .try-card:first-child a { display:inline-flex; align-items:center; padding:9px 15px; border:2px solid #fff; border-radius:999px; background:var(--green); color:#fff; text-decoration:none; box-shadow:0 0 0 1px #91b7a0,0 0 10px 2px #28634e35; animation:home-demo-glow 1.7s ease-in-out infinite; }
+    @keyframes home-demo-glow { 0%,100% { box-shadow:0 0 0 1px #91b7a0,0 0 8px 1px #28634e28; } 50% { box-shadow:0 0 0 2px #6e9a7c,0 0 17px 6px #28634e55; } }
+    @media(prefers-reduced-motion:reduce) { .site-nav .nav-link.app-entry.demo-entry,.try-card:first-child a,.hero-actions .experience-button { animation:none; box-shadow:0 0 0 2px #91b7a0; } }
     @media(max-width:720px) { header nav { flex-wrap:wrap; gap:8px; padding-top:10px; padding-bottom:10px; } .site-nav { width:100%; gap:8px; justify-content:space-between; } .site-nav .nav-link { font-size:11px; } .site-nav .nav-link.app-entry { padding:5px 7px; } .try-grid { grid-template-columns:1fr; } .try-service { padding:36px 0; } }
 
     .chat-preview { height:clamp(540px,calc(100svh - 100px),760px); }
@@ -204,8 +214,32 @@
 
     header .brand { font-size:25px; line-height:1.3; }
     header .brand span { font-size:12px; line-height:1.5; margin-top:3px; }
-    header nav { padding-top:10px; padding-bottom:10px; }
-    @media(max-width:720px) { header .brand { font-size:25px; } }
+    header nav { padding-top:0; padding-bottom:0; }
+    @media(max-width:720px) { header nav { height:auto; min-height:64px; padding-top:10px; padding-bottom:10px; } header .brand { font-size:25px; } }
+
+    .cost-toggle { display:inline-flex; align-items:center; gap:8px; margin-top:16px; padding:9px 13px; border:1px solid #9aa995; border-radius:6px; background:#fffdf8; color:var(--green); font-weight:700; cursor:pointer; }
+    .cost-toggle:hover { background:#eaf0e8; }
+    .cost-toggle span { font-size:22px; line-height:1; font-weight:800; color:var(--green); }
+    .cost-calculator { margin-top:22px; padding:26px; border:1px solid #c4cbbd; border-radius:10px; background:#fcfaf4; }
+    .cost-calculator[hidden] { display:none; }
+    .cost-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+    .cost-heading h3 { margin:2px 0 0; font-size:24px; }
+    .cost-heading .eyebrow { margin:0; }
+    .cost-close { border:1px solid var(--line); border-radius:6px; padding:7px 11px; color:var(--ink); background:transparent; cursor:pointer; }
+    .cost-intro,.cost-assumptions,.cost-api-note { color:#61716b; font-size:14px; }
+    .cost-controls { display:grid; grid-template-columns:1fr 1fr; gap:18px 28px; margin:22px 0; }
+    .cost-controls label { color:var(--ink); font-size:15px; }
+    .cost-control-note { display:block; margin-top:6px; color:#61716b; font-size:12px; font-weight:400; line-height:1.5; }
+    .cost-controls output { float:right; color:var(--green); font-variant-numeric:tabular-nums; }
+    .cost-controls input { display:block; width:100%; margin:9px 0 0; accent-color:var(--green); }
+    .cost-results { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:20px 0; }
+    .cost-result { padding:17px; background:#f0f2eb; border-radius:7px; }
+    .cost-result span { display:block; color:#61716b; font-size:13px; }
+    .cost-result strong { display:block; margin-top:7px; font-size:clamp(21px,2.4vw,30px); color:var(--ink); font-variant-numeric:tabular-nums; }
+    .cost-result-primary { background:#e4eee4; }
+    .cost-result-primary strong { color:var(--green); }
+    .cost-assumptions,.cost-api-note { font-size:12px; line-height:1.65; margin:10px 0 0; }
+    @media(max-width:720px) { .cost-calculator { padding:20px; } .cost-controls,.cost-results { grid-template-columns:1fr; gap:12px; } .cost-heading h3 { font-size:20px; } }
   </style>
 </head>
 <body>
@@ -213,7 +247,7 @@
     <nav class="wrap" aria-label="주 메뉴">
       <a class="brand" href="#">SoLiT<span>솔리트 · Solve Like my Teacher</span></a>
       <div class="site-nav">
-        <a class="nav-link app-entry" href="app.html#demo">데모 체험</a>
+        <a class="nav-link app-entry demo-entry" href="app.html#demo">체험하기</a>
         <a class="nav-link app-entry" href="app.html#teacher-login">강사 로그인</a>
         <a class="nav-link app-entry" href="app.html#student-login">학생 로그인</a>
         <a class="nav-link" href="#signup">출시 알림 ↗</a>
@@ -225,10 +259,10 @@
     <section class="hero wrap" aria-labelledby="hero-title">
       <div>
         <p class="eyebrow">고등수학 및 수능수학 강사·학원 대상</p>
-        <h1 id="hero-title"><span>선생님의 풀이 방식 그대로,</span><span>학생의 질문에 답하는 AI.</span></h1>
+        <h1 id="hero-title"><span>강의는 선생님이,</span><span>이후의 학습은 SoLiT이 함께합니다.</span></h1>
         <p class="hero-empathy">모든 문제를 직접 설명해 줄 순 없으니까.</p>
-        <p class="muted">선생님의 풀이 방식으로 답해,<br>학생이 배운 내용을 다른 문제에도 적용하도록 돕는<br>AI 챗봇, SoLiT를 준비하고 있습니다.</p>
-        <a class="button" href="#signup">출시되면 알려주세요</a>
+        <p class="muted">강의에서 다룬 개념과 풀이 전략을 바탕으로 수강생의 질문에 답하여,<br>배운 내용을 스스로 문제에 적용할 수 있도록 돕는 강의 기반 AI 튜터입니다.</p>
+        <div class="hero-actions"><a class="button" href="#signup">출시되면 알려주세요</a><a class="button experience-button" href="app.html#demo">체험해보기 →</a></div>
         <a class="benefits-link" href="#benefits">학생과 학원에 어떤 도움이 되나요? ↓</a>
         <p class="launch-note">출시 준비 중<br>고등·수능 수학부터 시작합니다.</p>
       </div>
@@ -238,17 +272,17 @@
           <div class="chat-scroll-shell">
           <div class="chat-messages" tabindex="0" role="region" aria-label="예시 대화 · 스크롤해서 읽기">
         <div class="chat-student">
-          <span class="chat-label">학생 · 문항 질문</span>
+          <span class="chat-label">학생 · 문항 질문 <span style="font-weight:600;color:#28634e">(2026학년도 수능 15번)</span></span>
           <div class="problem-preview">
             <img src="solit-example-problem.png" alt="15번 수학 문항">          </div>
           <p>이 문제 설명해주세요!</p>
         </div>
         <div class="chat-teacher">
-          <span class="chat-label">SoLiT · 강사A의 풀이 방식을 반영한 답변</span>
+          <span class="chat-label">SoLiT · 강사 A의 강의 내용을 반영한 답변</span>
           <p>정적분으로 정의된 함수는 <strong>일단 대입과 미분을 해야</strong> 한다고 했었죠?
           <br>그래서 h(0) = 0, h′(x) = g(x) − f(x)예요.</p>
           <p>수업 때 설명했던 <strong>'도함수가 차함수일 때의 극점 판정'</strong>을 적용해봅시다. <br>어디가 극점이다?
-          <strong>두 함수가 교차할 때</strong>입니다.</p> 
+          <strong>두 함수가 교차할 때</strong>입니다.</p>
           <p>따라서 문제 조건을 만족시키려면, <strong>f와 g는 한번만 교차해야</strong> 되겠네요!</p>
           <p>그럼 이제 두 함수를 그려봅시다.</p>
           <p><strong>...</strong></p>
@@ -267,22 +301,45 @@
     <section class="features value-section" id="benefits" aria-labelledby="features-title">
       <div class="wrap">
       <p class="eyebrow">SoLiT가 만들 변화</p>
-      <h2 id="features-title">학생에겐 풀이 적용의 길을,<br>학원에겐 비용 절감의 기회를.</h2>
+      <h2 id="features-title">학생에겐 풀이 적용의 길을,<br>강사·학원에겐 비용 절감의 기회를.</h2>
       <div class="steps">
-        <article class="step"><span>01 / 강사의 지도</span><h3>수업 밖까지 이어지는 지도</h3><p>직접 설명해 주기 어려운 문제에도, 선생님의 풀이 방식으로 답하는 AI를 제공합니다.</p></article>
-        <article class="step"><span>02 / 학생의 이해</span><h3>“선생님이라면 이렇게 푸는구나”</h3><p>여러 강의에 담긴 강사의 사고방식과 풀이 전략을 바탕으로, 새로운 문제에 접근하는 과정을 설명합니다.</p></article>
-        <article class="step"><span>03 / 강사·학원의 비용</span><h3>질의응답 인건비 절감</h3><p>AI가 학생 질문의 일부를 해결해, 사람이 답변해야 하는 시간 및 인건비를 줄입니다.</p></article>
+        <article class="step"><span>01 / 강의 가치의 확장</span><h3>수업에서 끝나던 배움을,<br>수업 이후까지 이어갑니다.</h3><p>강의에서 배운 개념과 풀이 전략을 학생의 문제 질문에 적용해 답하며, 배운 내용이 새로운 문제 풀이로 이어지도록 돕습니다.</p></article>
+        <article class="step"><span>02 / 강의 상품의 차별화</span><h3>AI 튜터가 포함된 강의 상품</h3><p>강의 내용을 반영한 AI 튜터 SoLiT을 더해, 수업 이후까지 이어지는 학습 지원을 강의 상품의 차별점으로 만들 수 있습니다.</p></article>
+        <article class="step"><span>03 / 학생의 질문</span><h3>질문하기 어려웠던 순간에도</h3><p>강사·조교에게 직접 묻기 부담스럽거나 빠른 답변이 필요했던 학생도,<br>문제 사진만으로 간편하게 질문할 수 있습니다.</p></article>
+        <article class="step"><span>04 / 강사·학원의 비용</span><h3>질의응답 부담과 비용 절감</h3><p>강의 내용을 바탕으로 SoLiT이 수강생의 질문에 답해, 질의응답에 쓰이는 시간과 비용을 줄입니다.<br>강사는 강의 자체에 더 집중할 수 있습니다.</p><button class="cost-toggle" type="button" aria-expanded="false" aria-controls="cost-calculator">비용 절감 효과 계산해보기 <span aria-hidden="true">＋</span></button></article>
       </div>
+      <section class="cost-calculator" id="cost-calculator" hidden aria-labelledby="cost-title">
+        <div class="cost-heading">
+          <div><p class="eyebrow">월 구독료 가정 · 학생 1명당 5,900원 / 월 20문항 포함</p><h3 id="cost-title">학원의 예상 비용 절감을 확인해보세요</h3></div>
+          <button class="cost-close" type="button" aria-label="계산기 닫기">닫기 ×</button>
+        </div>
+        <p class="cost-intro">학원 상황에 맞게 학생 수와 조교의 응답 조건을 조절해보세요.</p>
+        <div class="cost-controls">
+          <label for="cost-students">등록 학생 수 <output id="cost-students-value">50명</output><input id="cost-students" type="range" min="1" max="500" step="1" value="50"></label>
+          <label for="cost-questions">학생 1명당 월 질문 수 <output id="cost-questions-value">20개</output><input id="cost-questions" type="range" min="1" max="20" step="1" value="20"></label>
+          <label for="cost-wage">조교 시급 <output id="cost-wage-value">15,000원</output><input id="cost-wage" type="range" min="10000" max="30000" step="500" value="15000"></label>
+          <label for="cost-minutes">질문당 처리 시간 <output id="cost-minutes-value">7분</output><input id="cost-minutes" type="range" min="1" max="30" step="1" value="7"></label>
+          <label for="cost-utilization">조교 질의응답 업무 집중률 <output id="cost-utilization-value">70%</output><small class="cost-control-note">유급 근무시간 중 휴식·비업무 시간을 제외하고, 실제로 질문을 확인하고 답변하는 시간의 비율</small><input id="cost-utilization" type="range" min="20" max="100" step="5" value="70"></label>
+          <label for="cost-replacement">전체 질의응답 중 SoLiT 이용 비율 <output id="cost-replacement-value">60%</output><input id="cost-replacement" type="range" min="0" max="100" step="5" value="60"></label>
+        </div>
+        <div class="cost-results" aria-live="polite">
+          <div class="cost-result"><span>월 SoLiT 구독료</span><strong id="cost-subscription-result">295,000원</strong></div>
+          <div class="cost-result"><span>예상 질의응답 인건비 절감액</span><strong id="cost-replaced-result">1,500,000원</strong></div>
+          <div class="cost-result cost-result-primary"><span>월 예상 순절감액</span><strong id="cost-net-result">1,205,000원</strong></div>
+        </div>
+        <p class="cost-assumptions">계산 기준: 조교 인건비는 시급 × 질문당 처리 시간 ÷ 질의응답 업무 집중률로 추정합니다. SoLiT 이용 비율 60%는 설명을 위한 가정이며 실측치가 아닙니다. 절감액은 SoLiT으로 답변한 질문만큼 기존 조교의 응답이 줄어든다고 가정한 추정치입니다. 대기시간, 주휴수당, 사업주 부담 보험료 등은 제외했습니다.</p>
+        <p class="cost-api-note">월 구독료와 포함 질문 수는 검토 중인 가격 가설입니다. 실제 이용료와 질문 한도는 서비스 출시 전 확정됩니다.</p>
+      </section>
       </div>
     </section>
 
     <section class="try-service" aria-labelledby="try-title">
       <div class="wrap">
-        <p class="eyebrow">SOLIT EXPERIENCE</p>
+        <p class="eyebrow">SoLiT EXPERIENCE</p>
         <h2 id="try-title">SoLiT의 사용 흐름을 체험해보세요.</h2>
-        <p class="muted">발표용 데모에서 강의 입력, 강사 자료 관리, 학생 질문 흐름을 확인할 수 있습니다.</p>
+        <p class="muted">체험 화면에서 강의 입력, 강사 자료 관리, 학생 질문 흐름을 확인할 수 있습니다.</p>
         <div class="try-grid">
-          <article class="try-card"><span>OPEN DEMO</span><h3>데모로 문제 질문하기</h3><p>강의 영상을 선택하고, 삼차함수 비율관계 문제 풀이를 단계별로 확인합니다.</p><a href="app.html#demo">데모 열기 →</a></article>
+          <article class="try-card"><span>SoLiT EXPERIENCE</span><h3>문제 질문 체험하기</h3><p>강의를 선택하고, 삼차함수 비율관계 문제 풀이를 단계별로 확인합니다.</p><a href="app.html#demo">체험해보기 →</a></article>
           <article class="try-card"><span>FOR INSTRUCTORS</span><h3>강사 화면</h3><p>강의 영상과 문제풀이 영상을 등록하는 화면을 살펴봅니다.</p><a href="app.html#teacher-login">강사 로그인 →</a></article>
           <article class="try-card"><span>FOR STUDENTS</span><h3>학생 화면</h3><p>수강 중인 강의에서 질문하고, 강의별 질문과 강사 전체 질문의 구분을 확인합니다.</p><a href="app.html#student-login">학생 로그인 →</a></article>
         </div>
@@ -290,12 +347,12 @@
     </section>
 
     <section class="service-flow wrap" aria-labelledby="flow-title">
-      <h2 id="flow-title">강의 영상이, 강사별 AI 챗봇으로.</h2>
+      <h2 id="flow-title">강의에서 배운 내용을, 수업 이후에도 이어서.</h2>
       <ol class="flow-list">
         <li><span class="flow-number">01</span><span class="flow-role">강사·학원</span><strong>강의 영상 등록</strong></li>
-        <li><span class="flow-number">02</span><span class="flow-role">SoLiT</span><strong>강사의 풀이·설명 방식을 학습한 AI 모델 개발</strong></li>
+        <li><span class="flow-number">02</span><span class="flow-role">SoLiT</span><strong>강의에서 다룬 개념과 풀이 전략을 정리해 강의별 AI 튜터를 준비</strong></li>
         <li><span class="flow-number">03</span><span class="flow-role">수강생</span><strong>문항 질문</strong></li>
-        <li><span class="flow-number">04</span><span class="flow-role">SoLiT</span><strong>강사의 방식으로 답변</strong></li>
+        <li><span class="flow-number">04</span><span class="flow-role">SoLiT</span><strong>강의 내용에 기반한 단계별 해설</strong></li>
       </ol>
     </section>
 
@@ -701,5 +758,51 @@
       }
     })();
   </script>
+
+  <script>
+    (() => {
+      const panel = document.getElementById('cost-calculator');
+      const toggle = document.querySelector('.cost-toggle');
+      const close = document.querySelector('.cost-close');
+      if (!panel || !toggle || !close) return;
+      const ids = ['students','questions','wage','minutes','utilization','replacement'];
+      const fields = Object.fromEntries(ids.map(id => [id, document.getElementById('cost-' + id)]));
+      const number = new Intl.NumberFormat('ko-KR');
+      const won = value => number.format(Math.round(value)) + '원';
+      function update() {
+        const students = Number(fields.students.value);
+        const questionsPerStudent = Number(fields.questions.value);
+        const wage = Number(fields.wage.value);
+        const minutes = Number(fields.minutes.value);
+        const utilization = Number(fields.utilization.value) / 100;
+        const replacement = Number(fields.replacement.value) / 100;
+        const monthlyQuestions = students * questionsPerStudent;
+        const laborPerQuestion = wage * (minutes / 60) / utilization;
+        const monthlySubscription = students * 5900;
+        const replacedLabor = monthlyQuestions * replacement * laborPerQuestion;
+        const netSaving = replacedLabor - monthlySubscription;
+        document.getElementById('cost-students-value').textContent = number.format(students) + '명';
+        document.getElementById('cost-questions-value').textContent = questionsPerStudent + '개';
+        document.getElementById('cost-wage-value').textContent = number.format(wage) + '원';
+        document.getElementById('cost-minutes-value').textContent = minutes + '분';
+        document.getElementById('cost-utilization-value').textContent = Math.round(utilization * 100) + '%';
+        document.getElementById('cost-replacement-value').textContent = Math.round(replacement * 100) + '%';
+        document.getElementById('cost-subscription-result').textContent = won(monthlySubscription);
+        document.getElementById('cost-replaced-result').textContent = won(replacedLabor);
+        document.getElementById('cost-net-result').textContent = (netSaving >= 0 ? '' : '추가 비용 ') + won(Math.abs(netSaving));
+      }
+      function setOpen(open) {
+        panel.hidden = !open;
+        toggle.setAttribute('aria-expanded', String(open));
+        toggle.querySelector('span').textContent = open ? '－' : '＋';
+        if (open) panel.scrollIntoView({ behavior:'smooth', block:'nearest' });
+      }
+      toggle.addEventListener('click', () => setOpen(panel.hidden));
+      close.addEventListener('click', () => setOpen(false));
+      Object.values(fields).forEach(input => input.addEventListener('input', update));
+      update();
+    })();
+  </script>
+
 </body>
 </html>

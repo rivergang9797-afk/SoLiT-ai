@@ -177,6 +177,9 @@
     .value-section .step { background:#f8f6ef; border:1px solid #d5d0c3; border-radius:8px; padding:24px; }
     .value-section .step h3 { font-size:22px; color:var(--green); }
     .value-section .step p { color:#43594f; margin-bottom:0; }
+    .step-demo-button { display:inline-flex; align-items:center; margin-top:16px; padding:9px 14px; border:1px solid #8eaa98; border-radius:6px; background:#fffdf8; color:var(--green); font-size:14px; font-weight:700; text-decoration:none; animation:step-demo-pulse 2s ease-in-out infinite; }
+    @keyframes step-demo-pulse { 0%,100% { box-shadow:0 0 0 1px #6e9a7c70,0 0 7px 1px #28634e20; } 50% { box-shadow:0 0 0 4px #6e9a7c,0 0 16px 4px #28634e50; } }
+    @media(prefers-reduced-motion:reduce) { .step-demo-button { animation:none; } }
     @media(max-width:720px) { .value-section { padding:36px 0; } .value-section .steps { grid-template-columns:1fr; } .value-section .step { padding:20px; } }
     .site-nav { display:flex; align-items:center; gap:18px; flex-wrap:wrap; justify-content:flex-end; }
     .site-nav .nav-link { white-space:nowrap; }
@@ -264,12 +267,13 @@
     <section class="hero wrap" aria-labelledby="hero-title">
       <div>
         <p class="eyebrow">고등수학 및 수능수학 강사·학원 대상</p>
-        <h1 id="hero-title"><span>강의는 선생님이,</span><span>이후의 학습은 SoLiT가 함께합니다.</span></h1>
+        <h1 id="hero-title"><span>강의는 선생님이,</span><span>강의 후 학습은 SoLiT가 함께합니다.</span></h1>
         <p class="hero-empathy">모든 문제를 직접 설명해 줄 순 없으니까.</p>
         <p class="muted">강의에서 다룬 개념과 풀이 전략을 바탕으로 수강생의 질문에 답하여,<br>배운 내용을 스스로 문제에 적용할 수 있도록 돕는 강의 기반 AI 튜터입니다.</p>
+        <p class="muted">선생님은 강의에 집중하실 수 있도록, SoLiT가 수업 이후의 학습을 돕겠습니다.</p>
         <div class="hero-actions"><a class="button" href="#signup">출시되면 알려주세요</a><a class="button experience-button" href="app.html#demo">체험해보기 →</a></div>
-        <a class="benefits-link" href="#benefits">학생과 학원에 어떤 도움이 되나요? ↓</a>
         <p class="launch-note">출시 준비 중<br>고등·수능 수학부터 시작합니다.</p>
+        <a class="benefits-link" href="#benefits">학생과 학원에 어떤 도움이 되나요? ↓</a>
       </div>
       <div class="chat-example">
         <div class="note chat-preview" aria-label="출시 예정 챗봇의 대화 예시">
@@ -308,7 +312,7 @@
       <p class="eyebrow">SoLiT가 만들 변화</p>
       <h2 id="features-title">학생에겐 풀이 적용의 길을,<br>강사·학원에겐 비용 절감의 기회를.</h2>
       <div class="steps">
-        <article class="step"><span>01 / 강의 가치의 확장</span><h3>수업에서 끝나던 배움을,<br>수업 이후까지 이어갑니다.</h3><p>강의에서 배운 개념과 풀이 전략을 학생의 문제 질문에 적용해 답하며, 배운 내용이 새로운 문제 풀이로 이어지도록 돕습니다.</p></article>
+        <article class="step"><span>01 / 강의 가치의 확장</span><h3>수업에서 끝나던 배움을,<br>수업 이후까지 이어갑니다.</h3><p>강의에서 배운 개념과 풀이 전략을 학생의 문제 질문에 적용해 답하며, 배운 내용이 새로운 문제 풀이로 이어지도록 돕습니다.</p><a class="step-demo-button" href="app.html#demo">체험해보기 →</a></article>
         <article class="step"><span>02 / 강의 상품의 차별화</span><h3>AI 튜터가 포함된 강의 상품</h3><p>강의 내용을 반영한 AI 튜터 SoLiT를 더해, 수업 이후까지 이어지는 학습 지원을 강의 상품의 차별점으로 만들 수 있습니다.</p></article>
         <article class="step"><span>03 / 학생의 질문</span><h3>질문하기 어려웠던 순간에도</h3><p>강사·조교에게 직접 묻기 부담스러웠던 학생도, 빠른 답변이 필요했던 학생도,<br>SoLiT에게 문제 사진만으로 간편하게 질문할 수 있습니다.</p></article>
         <article class="step"><span>04 / 강사·학원의 비용</span><h3>질의응답 부담과 비용 절감</h3><p>강의 내용을 바탕으로 SoLiT가 수강생의 질문에 답해, 질의응답에 쓰이는 시간과 비용을 줄입니다.<br>강사는 강의 자체에 더 집중할 수 있습니다.</p><button class="cost-toggle" type="button" aria-expanded="false" aria-controls="cost-calculator">비용 절감 효과 계산해보기 <span aria-hidden="true">＋</span></button></article>

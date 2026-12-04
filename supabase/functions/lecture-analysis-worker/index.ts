@@ -1,0 +1,283 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
+const DRIVE_API = "https://www.googleapis.com/drive/v3";
+const MAX_CHUNK_BYTES = 8 * 1024 * 1024;
+const encoder = new TextEncoder();
+let cachedAccessToken = "";
+let cachedAccessTokenExpiresAt = 0;
+
+function json(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+  });
+}
+
+function env(name: string): string {
+  const value = Deno.env.get(name)?.trim();
+  if (!value) throw new Error(`서버 환경변수 ${name}이 설정되지 않았습니다.`);
+  return value;
+}
+
+function fromBase64(value: string): Uint8Array {
+  return Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
+}
+
+function serviceClient() {
+  return createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+}
+
+async function authorized(request: Request): Promise<boolean> {
+  const supplied = request.headers.get("X-Analysis-Worker-Token") || "";
+  const expected = env("SOLIT_ANALYSIS_WORKER_TOKEN");
+  const [left, right] = await Promise.all([
+    crypto.subtle.digest("SHA-256", encoder.encode(supplied)),
+    crypto.subtle.digest("SHA-256", encoder.encode(expected)),
+  ]);
+  const a = new Uint8Array(left);
+  const b = new Uint8Array(right);
+  let difference = 0;
+  for (let i = 0; i < a.length; i++) difference |= a[i] ^ b[i];
+  return difference === 0 && supplied.length > 0;
+}
+
+async function decryptDriveRefreshToken(ciphertext: string, ivText: string): Promise<string> {
+  const keyBytes = fromBase64(env("DRIVE_TOKEN_ENCRYPTION_KEY"));
+  if (keyBytes.length !== 32) throw new Error("Drive 암호화 키 설정이 올바르지 않습니다.");
+  const key = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["decrypt"]);
+  const plain = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: fromBase64(ivText) }, key, fromBase64(ciphertext),
+  );
+  return new TextDecoder().decode(plain);
+}
+
+async function driveAccessToken(service: ReturnType<typeof serviceClient>): Promise<string> {
+  if (cachedAccessToken && Date.now() < cachedAccessTokenExpiresAt - 60_000) return cachedAccessToken;
+  const { data: connection, error } = await service.from("solit_google_drive_connection")
+    .select("refresh_token_ciphertext,refresh_token_iv").eq("singleton", true).maybeSingle();
+  if (error || !connection) throw new Error("운영자 Google Drive 연결을 확인할 수 없습니다.");
+  const refreshToken = await decryptDriveRefreshToken(
+    connection.refresh_token_ciphertext, connection.refresh_token_iv,
+  );
+  const response = await fetch(GOOGLE_TOKEN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: env("GOOGLE_CLIENT_ID"),
+      client_secret: env("GOOGLE_CLIENT_SECRET"),
+      refresh_token: refreshToken,
+      grant_type: "refresh_token",
+    }),
+  });
+  const tokens = await response.json();
+  if (!response.ok || !tokens.access_token) throw new Error("운영자 Google Drive 인증을 갱신하지 못했습니다.");
+  cachedAccessToken = tokens.access_token as string;
+  cachedAccessTokenExpiresAt = Date.now() + Number(tokens.expires_in || 3600) * 1000;
+  return cachedAccessToken;
+}
+
+async function getLockedJob(service: ReturnType<typeof serviceClient>, jobId: string, workerId: string) {
+  const { data: job, error } = await service.from("solit_lecture_analysis_jobs")
+    .select("id,lecture_id,status,locked_by,locked_until")
+    .eq("id", jobId).eq("locked_by", workerId).eq("status", "processing").maybeSingle();
+  if (error || !job || !job.locked_until || new Date(job.locked_until).getTime() <= Date.now()) {
+    throw new Error("분석 작업의 임대 시간이 끝났거나 소유권이 없습니다.");
+  }
+  return job;
+}
+
+async function downloadChunk(
+  service: ReturnType<typeof serviceClient>, jobId: string, workerId: string, start: number, end: number,
+) {
+  const job = await getLockedJob(service, jobId, workerId);
+  const { data: lecture, error } = await service.from("lectures")
+    .select("drive_file_id,storage_provider,storage_path,size_bytes")
+    .eq("id", job.lecture_id).maybeSingle();
+  if (error || !lecture) throw new Error("분석 대상 강의 정보를 찾을 수 없습니다.");
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end < start
+    || end - start + 1 > MAX_CHUNK_BYTES || end >= Number(lecture.size_bytes)) {
+    throw new Error("영상 다운로드 범위가 올바르지 않습니다.");
+  }
+
+  const range = `bytes=${start}-${end}`;
+  let upstream: Response;
+  if (lecture.storage_provider === "google_drive" && lecture.drive_file_id) {
+    const token = await driveAccessToken(service);
+    upstream = await fetch(
+      `${DRIVE_API}/files/${encodeURIComponent(lecture.drive_file_id)}?alt=media`,
+      { headers: { Authorization: `Bearer ${token}`, Range: range } },
+    );
+  } else if (lecture.storage_path) {
+    const path = String(lecture.storage_path).split("/").map(encodeURIComponent).join("/");
+    upstream = await fetch(`${env("SUPABASE_URL")}/storage/v1/object/authenticated/lecture-videos/${path}`, {
+      headers: {
+        apikey: env("SUPABASE_SERVICE_ROLE_KEY"),
+        Authorization: `Bearer ${env("SUPABASE_SERVICE_ROLE_KEY")}`,
+        Range: range,
+      },
+    });
+  } else {
+    throw new Error("영상 저장 위치를 확인할 수 없습니다.");
+  }
+
+  if (upstream.status !== 206 || !upstream.body) {
+    await upstream.body?.cancel().catch(() => {});
+    console.error("Video range download failed", upstream.status, job.lecture_id);
+    return json({ error: "영상 일부를 가져오지 못했습니다. 다시 시도해 주세요." }, 502);
+  }
+  const headers = new Headers({
+    "Content-Type": "application/octet-stream",
+    "Cache-Control": "no-store",
+    "Accept-Ranges": "bytes",
+    "Content-Length": String(end - start + 1),
+  });
+  const contentRange = upstream.headers.get("Content-Range");
+  if (contentRange) headers.set("Content-Range", contentRange);
+  return new Response(upstream.body, { status: 206, headers });
+}
+
+function escapeHtml(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+}
+
+async function sendAnalysisCompleteEmail(service: ReturnType<typeof serviceClient>, jobId: string) {
+  const apiKey = Deno.env.get("RESEND_API_KEY")?.trim();
+  const from = Deno.env.get("ANALYSIS_EMAIL_FROM")?.trim();
+  if (!apiKey || !from) {
+    console.warn("Analysis email not sent: RESEND_API_KEY or ANALYSIS_EMAIL_FROM is not configured.");
+    return;
+  }
+
+  const { data: job, error: jobError } = await service.from("solit_lecture_analysis_jobs")
+    .select("lecture_id").eq("id", jobId).maybeSingle();
+  if (jobError || !job) throw new Error("완료된 분석 작업의 강의를 찾지 못했습니다.");
+
+  const { data: lecture, error: lectureError } = await service.from("lectures")
+    .select("teacher_id,title").eq("id", job.lecture_id).maybeSingle();
+  if (lectureError || !lecture) throw new Error("완료된 강의 정보를 찾지 못했습니다.");
+
+  const { data: userResult, error: userError } = await service.auth.admin.getUserById(lecture.teacher_id);
+  const recipient = userResult?.user?.email;
+  if (userError || !recipient) throw new Error("분석 완료 알림을 받을 강사 이메일을 찾지 못했습니다.");
+
+  const appUrl = Deno.env.get("SOLIT_APP_URL")?.trim()
+    || "https://solve-like-my-teacher.netlify.app/app.html#teacher-dashboard";
+  const title = String(lecture.title);
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from,
+      to: [recipient],
+      subject: `강의 분석이 완료됐습니다 · ${title}`,
+      html: `<div style="font-family:Arial,sans-serif;line-height:1.7;color:#20332c"><h2>강의 분석이 완료됐습니다</h2><p><strong>${escapeHtml(title)}</strong> 강의 분석을 마쳤습니다.</p><p><a href="${escapeHtml(appUrl)}" style="display:inline-block;padding:12px 18px;border-radius:8px;background:#245941;color:#fff;text-decoration:none">강사 화면에서 확인하기</a></p><p style="color:#68756e;font-size:13px">SoLiT</p></div>`,
+      text: `강의 분석이 완료됐습니다.\n\n${title} 강의 분석을 마쳤습니다.\n강사 화면에서 확인하기: ${appUrl}\n`,
+    }),
+  });
+  if (!response.ok) throw new Error(`Resend returned HTTP ${response.status}`);
+}
+
+async function handleAction(request: Request) {
+  const body = await request.json().catch(() => ({}));
+  const service = serviceClient();
+  const action = String(body.action || "");
+  const workerId = String(body.workerId || "");
+
+  if (action === "worker_presence") {
+    if (!/^[0-9a-f-]{36}$/i.test(workerId) || body.workerType !== "vessl") {
+      return json({ error: "VESSL 워커 정보가 올바르지 않습니다." }, 400);
+    }
+    if (body.active === false) {
+      const { error } = await service.from("solit_analysis_worker_presence")
+        .delete().eq("worker_id", workerId).eq("worker_type", "vessl");
+      if (error) throw new Error("VESSL 워커 종료 상태를 저장하지 못했습니다.");
+      return json({ ok: true });
+    }
+    const { error } = await service.from("solit_analysis_worker_presence").upsert({
+      worker_id: workerId,
+      worker_type: "vessl",
+      last_seen: new Date().toISOString(),
+    }, { onConflict: "worker_id" });
+    if (error) throw new Error("VESSL 워커 상태를 저장하지 못했습니다.");
+    return json({ ok: true });
+  }
+
+  if (action === "claim") {
+    if (!/^[0-9a-f-]{36}$/i.test(workerId)) return json({ error: "분석 프로그램 ID가 올바르지 않습니다." }, 400);
+    const workerType = String(body.workerType || "");
+    if (workerType !== "local" && workerType !== "vessl") {
+      return json({ error: "분석 프로그램 유형이 올바르지 않습니다." }, 400);
+    }
+    const { data, error } = await service.rpc("claim_lecture_analysis_job", {
+      p_worker_id: workerId, p_worker_type: workerType,
+    });
+    if (error) throw new Error("분석 대기열을 확인하지 못했습니다.");
+    return json({ job: data || null });
+  }
+
+  const jobId = String(body.jobId || "");
+  if (!/^[0-9a-f-]{36}$/i.test(jobId) || !/^[0-9a-f-]{36}$/i.test(workerId)) {
+    return json({ error: "분석 작업 정보가 올바르지 않습니다." }, 400);
+  }
+
+  if (action === "download") {
+    const start = Number(request.headers.get("X-Byte-Start"));
+    const end = Number(request.headers.get("X-Byte-End"));
+    return await downloadChunk(service, jobId, workerId, start, end);
+  }
+
+  if (action === "heartbeat") {
+    const { data, error } = await service.rpc("heartbeat_lecture_analysis_job", {
+      p_job_id: jobId, p_worker_id: workerId,
+    });
+    if (error || data !== true) return json({ error: "분석 작업 임대를 갱신하지 못했습니다." }, 409);
+    return json({ ok: true });
+  }
+
+  if (action === "complete") {
+    if (!body.profile || typeof body.profile !== "object" || Array.isArray(body.profile)) {
+      return json({ error: "분석 프로필 형식이 올바르지 않습니다." }, 400);
+    }
+    const { error } = await service.rpc("complete_lecture_analysis_job", {
+      p_job_id: jobId,
+      p_worker_id: workerId,
+      p_profile: body.profile,
+      p_validation_report: body.validationReport || {},
+    });
+    if (error) return json({ error: "분석 결과를 저장하지 못했습니다." }, 409);
+    try {
+      await sendAnalysisCompleteEmail(service, jobId);
+    } catch (notificationError) {
+      console.error("Lecture analysis completed, but email notification failed:",
+        notificationError instanceof Error ? notificationError.message : "unknown error");
+    }
+    return json({ ok: true });
+  }
+
+  if (action === "fail") {
+    const message = String(body.error || "분석 중 오류가 발생했습니다.").slice(0, 1500);
+    const { error } = await service.rpc("fail_lecture_analysis_job", {
+      p_job_id: jobId, p_worker_id: workerId, p_error: message,
+    });
+    if (error) return json({ error: "분석 실패 상태를 저장하지 못했습니다." }, 409);
+    return json({ ok: true });
+  }
+
+  return json({ error: "지원하지 않는 요청입니다." }, 400);
+}
+
+Deno.serve(async (request: Request) => {
+  if (request.method === "OPTIONS") return new Response(null, { status: 204 });
+  if (request.method !== "POST") return json({ error: "요청 방식을 확인해 주세요." }, 405);
+  try {
+    if (!await authorized(request)) return json({ error: "분석 프로그램 인증에 실패했습니다." }, 401);
+    return await handleAction(request);
+  } catch (error) {
+    console.error("Lecture worker request failed:", error instanceof Error ? error.message : "unknown error");
+    return json({ error: error instanceof Error ? error.message : "요청을 처리하지 못했습니다." }, 500);
+  }
+});

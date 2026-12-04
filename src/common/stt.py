@@ -17,13 +17,27 @@ class STT:
             compute_type=compute_type
         )
 
-    def transcribe_file(self, video_path):
-        """Return a plain-text Korean transcript for one local audio/video file."""
+    def transcribe_file(self, video_path, include_timestamps=False, show_progress=False):
+        """Return a Korean transcript, optionally showing Whisper's progress bar."""
+        if show_progress:
+            print("Whisper 전사 시작 · 음성 데이터를 읽고 있습니다…", flush=True)
         segments, _info = self.model.transcribe(
             str(video_path),
             language="ko",
+            log_progress=show_progress,
         )
-        return "\n".join(seg.text.strip() for seg in segments if seg.text.strip())
+        lines = []
+        for segment in segments:
+            text = segment.text.strip()
+            if not text:
+                continue
+            if include_timestamps:
+                total_seconds = max(0, int(segment.start))
+                hours, remainder = divmod(total_seconds, 3600)
+                minutes, seconds = divmod(remainder, 60)
+                text = f"[{hours:02d}:{minutes:02d}:{seconds:02d}] {text}"
+            lines.append(text)
+        return "\n".join(lines)
 
     def transcribe_folder(self,
                           video_dir,

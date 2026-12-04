@@ -1,0 +1,7 @@
+[functions.drive-oauth]
+# The OAuth callback is public; the function verifies the one-time state itself.
+verify_jwt = false
+
+[functions.lecture-analysis-worker]
+# The local analysis app authenticates with a dedicated shared secret, not a Supabase admin key.
+verify_jwt = false

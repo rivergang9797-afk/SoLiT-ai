@@ -97,29 +97,27 @@ launchctl bootout "gui/$(id -u)" "$HOME/Library/LaunchAgents/com.solit.lecture-a
 
 Mac용 `worker.py`는 그대로 두고, VESSL 전용 설정은 `worker_vessl.py`와 `start_vessl_worker.sh`로 분리했습니다.
 
-VESSL에서는 프로젝트 폴더와 `.venv`를 재시작 후에도 유지되는 Workspace/Cluster 저장공간에 둡니다. 영상과 판서 프레임은 `/tmp/solit-analysis-temp`에만 생성하고 작업이 끝나면 삭제합니다. Whisper 모델 캐시는 프로젝트의 `.cache/huggingface`에 남겨 다음 시작 때 다시 다운로드하지 않게 합니다.
+VESSL에서는 프로젝트 폴더와 `.venv`를 `/root` 영구 저장공간에 둡니다. 영상과 판서 프레임은 `/tmp/solit-analysis-temp`에 생성하고 작업이 끝나면 삭제합니다. Whisper 모델 캐시는 프로젝트의 `.cache/huggingface`에 남겨 다시 다운로드하지 않게 합니다.
 
-프로젝트의 영구 저장 경로에서 의존성을 한 번 설치합니다. VESSL 이미지에는 `ffmpeg`와 `ffprobe`도 설치되어 있어야 합니다.
-
-```bash
-python -m venv .venv
-.venv/bin/pip install -r requirements.txt
-```
-
-VESSL Workspace 환경변수에 `SUPABASE_URL`, `SOLIT_ANALYSIS_WORKER_TOKEN`, `GEMINI_API_KEY`를 등록합니다. GPU를 쓸 수 있는 Workspace라면 다음을 지정합니다. faster-whisper/CTranslate2가 해당 이미지의 CUDA 라이브러리와 호환되는지 먼저 확인해야 합니다.
+프로젝트 최상위(`/root/SoLiT-ai`)의 `.env`에 필요한 키와 설정을 저장합니다. `.env`는 Git에 올라가지 않습니다. 키를 채팅이나 코드에 붙여넣지 마세요.
 
 ```text
+SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+SOLIT_ANALYSIS_WORKER_TOKEN=YOUR_RANDOM_WORKER_TOKEN
+GEMINI_API_KEY=YOUR_GEMINI_API_KEY
 WHISPER_MODEL=medium
 WHISPER_DEVICE=cuda
 WHISPER_COMPUTE_TYPE=float16
 ANALYSIS_TMP_DIR=/tmp/solit-analysis-temp
-WHISPER_CACHE_DIR=<영구 저장 경로>/SoLiT-ai/.cache/huggingface
+WHISPER_CACHE_DIR=/root/SoLiT-ai/.cache/huggingface
 ```
 
-CPU Workspace라면 `WHISPER_DEVICE=cpu`, `WHISPER_COMPUTE_TYPE=int8`로 설정합니다. 프로젝트와 모델 캐시가 영구 저장공간에 있는지 확인한 뒤, Workspace 시작 명령에 아래 스크립트를 지정합니다.
+GPU 설정은 선택한 이미지의 CUDA 라이브러리와 faster-whisper/CTranslate2가 호환될 때 사용합니다. GPU 초기화에 실패하면 `.env`에서 `WHISPER_DEVICE=cpu`, `WHISPER_COMPUTE_TYPE=int8`로 바꿉니다.
+
+Workspace를 재시작한 뒤 Jupyter 터미널에서 아래 한 줄을 실행하면 됩니다. 시작 스크립트는 `ffmpeg/ffprobe`가 없으면 설치하고, `.venv`와 Python 의존성을 확인한 다음 분석 워커를 실행합니다. 분석을 다시 시작할 때도 같은 명령을 사용합니다.
 
 ```bash
-bash <영구 저장 경로>/SoLiT-ai/scripts/start_vessl_worker.sh
+cd /root/SoLiT-ai && bash scripts/start_vessl_worker.sh
 ```
 
-Workspace를 다시 시작하면 워커가 자동으로 대기열을 확인합니다. 24시간 제한으로 분석 프로세스가 강제 종료되면 해당 강의는 처음부터 다시 분석될 수 있습니다. 서버 작업 잠금이 풀리는 데 최대 10분 걸릴 수 있고, 현재 작업당 재시도 횟수는 3회입니다. 따라서 24시간 전에 분석이 끝나는지 먼저 확인해야 합니다. 시작 스크립트는 프로젝트에 추가했으며, VESSL Dashboard의 Workspace 시작 명령은 한 번 지정해야 합니다.
+24시간 제한으로 분석 프로세스가 강제 종료되면 해당 강의는 처음부터 다시 분석될 수 있습니다. 서버 작업 잠금은 최대 10분 뒤 만료되며, 작업당 재시도 횟수는 3회입니다. 실패 상태가 된 작업은 원인을 수정한 뒤 대기열에 다시 넣어야 합니다.

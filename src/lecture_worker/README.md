@@ -97,7 +97,7 @@ launchctl bootout "gui/$(id -u)" "$HOME/Library/LaunchAgents/com.solit.lecture-a
 
 Mac용 `worker.py`는 그대로 두고, VESSL 전용 설정은 `worker_vessl.py`와 `start_vessl_worker.sh`로 분리했습니다.
 
-VESSL에서는 프로젝트 폴더와 `.venv`를 `/root` 영구 저장공간에 둡니다. 영상과 판서 프레임은 `/tmp/solit-analysis-temp`에 생성하고 작업이 끝나면 삭제합니다. Whisper 모델 캐시는 프로젝트의 `.cache/huggingface`에 남겨 다시 다운로드하지 않게 합니다.
+VESSL에서는 프로젝트 폴더와 `.venv`를 `/root`에 둡니다. 영상과 판서 프레임은 `/tmp/solit-analysis-temp`에 생성하고 작업이 끝나면 삭제합니다. Whisper 모델은 `/tmp/solit-hf-test`에 캐시합니다. `/root` 캐시에 모델을 쓰는 과정에서 `No space left on device`가 발생해 임시 디스크를 사용합니다. 워크스페이스를 재시작하면 임시 캐시가 지워져 모델을 다시 다운로드합니다.
 
 프로젝트 최상위(`/root/SoLiT-ai`)의 `.env`에 필요한 키와 설정을 저장합니다. `.env`는 Git에 올라가지 않습니다. 키를 채팅이나 코드에 붙여넣지 마세요.
 
@@ -109,12 +109,12 @@ WHISPER_MODEL=medium
 WHISPER_DEVICE=cuda
 WHISPER_COMPUTE_TYPE=float16
 ANALYSIS_TMP_DIR=/tmp/solit-analysis-temp
-WHISPER_CACHE_DIR=/root/SoLiT-ai/.cache/huggingface
+WHISPER_CACHE_DIR=/tmp/solit-hf-test
 ```
 
 GPU 설정은 선택한 이미지의 CUDA 라이브러리와 faster-whisper/CTranslate2가 호환될 때 사용합니다. GPU 초기화에 실패하면 `.env`에서 `WHISPER_DEVICE=cpu`, `WHISPER_COMPUTE_TYPE=int8`로 바꿉니다.
 
-Workspace를 재시작한 뒤 Jupyter 터미널에서 아래 한 줄을 실행하면 됩니다. 시작 스크립트는 `ffmpeg/ffprobe`가 없으면 설치하고, `.venv`와 Python 의존성을 확인한 다음 분석 워커를 실행합니다. 분석을 다시 시작할 때도 같은 명령을 사용합니다.
+Workspace를 재시작한 뒤 Jupyter 터미널에서 아래 한 줄을 실행하면 됩니다. 시작 스크립트는 `ffmpeg/ffprobe`가 없으면 설치하고, `.venv`와 Python 의존성을 확인한 다음 분석 워커를 실행합니다. Whisper 모델 캐시와 Xet 비활성화 설정도 자동으로 적용합니다. 분석을 다시 시작할 때도 같은 명령을 사용합니다.
 
 ```bash
 cd /root/SoLiT-ai && bash scripts/start_vessl_worker.sh

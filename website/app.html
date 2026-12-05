@@ -64,6 +64,8 @@
     .upload-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--mint);color:var(--green);margin:0 auto 12px;font-size:19px;font-weight:800}
     .upload-zone strong{display:block;font-size:14px}
     .upload-zone span{display:block;color:var(--muted);font-size:12px;margin-top:4px}
+    .upload-zone .upload-selected-file{margin:10px auto 0;padding:8px 10px;max-width:min(100%,560px);border-radius:8px;background:#edf3ed;color:var(--green);font-size:13px;font-weight:750;overflow-wrap:anywhere}
+    .visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
     .notice{font-size:12px;color:#65756d;background:#f4f6f2;border-radius:10px;padding:12px 14px;margin:16px 0 0}
     .file-state{margin-top:12px;font-size:13px;color:var(--green);font-weight:650}
     .folder-create-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-top:18px}
@@ -282,6 +284,16 @@
     .teacher-lecture-topline{display:flex;align-items:center;justify-content:space-between;gap:12px}
     .teacher-lecture-folder{color:var(--muted);font-size:12px;font-weight:750}
     .teacher-lecture-title{color:var(--ink);font-size:16px;font-weight:750;line-height:1.4;overflow-wrap:anywhere}
+    .teacher-lecture-title-line{display:flex;align-items:center;gap:10px;min-width:0}
+    .teacher-lecture-title-line .teacher-lecture-title{flex:1;min-width:0}
+    .teacher-title-editor{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
+    .teacher-title-editor .field{min-width:0;padding:8px 10px}
+    .teacher-title-editor .button{flex:none;padding:8px 11px;font-size:12px}
+    .teacher-lecture-title-edit{flex:none;padding:6px 10px;font-size:12px}
+    .teacher-title-edit-error{margin:0;color:#a13f36;font-size:12px}
+    #teacher-preview-submit[data-state="error"]{background:#a13f36;border-color:#a13f36}
+    #teacher-preview-submit[data-state="success"]{background:#246a50;border-color:#246a50}
+    #teacher-preview-submit[data-state="busy"]{opacity:.85}
     .teacher-lecture-meta{display:flex;align-items:center;gap:10px;min-width:0;padding-top:9px;border-top:1px solid #ece7de;color:var(--muted);font-size:12px}
     .teacher-lecture-meta-label{flex:none;font-weight:700;color:#59675f}
     .teacher-lecture-progress{margin:0;color:var(--muted);font-size:12px;line-height:1.5}
@@ -495,11 +507,11 @@
           <div class="upload-card"><span class="pill">LECTURE PROFILE</span><h3 style="margin-top:16px">강의 영상</h3><p>업로드가 끝나면 분석 대기열에 등록됩니다. 분석 시작 여부와 진행 상태는 아래 ‘내 자료’에서 확인할 수 있습니다.</p><label class="field-label" for="teacher-lecture-title">강의 제목</label><input class="field" id="teacher-lecture-title" type="text" maxlength="160" placeholder="강의 제목"><label class="field-label" for="teacher-lecture-folder">강의 폴더</label><select class="field" id="teacher-lecture-folder"><option value="">먼저 폴더를 만들어 주세요</option></select><label class="upload-zone" for="teacher-lecture-file" style="margin-top:12px"><input id="teacher-lecture-file" type="file" accept="video/mp4,video/quicktime,video/webm"><span class="upload-icon">↑</span><strong>강의 영상 선택</strong><span>MP4, MOV, WebM · 최대 120분</span></label><div class="file-state" id="teacher-lecture-state" aria-live="polite"></div><button class="button primary" id="teacher-lecture-upload" type="button" style="width:100%;margin-top:14px" onclick="uploadLecture()">영상 업로드</button></div>
           <div class="upload-card"><span class="pill">TEACHER PROFILE</span><h3 style="margin-top:16px">문제풀이 영상 분석</h3><p>여러 문제풀이 영상에서 강사의 공통된 풀이·설명 방식을 추출하는 기능입니다.</p><button class="button" onclick="go('teacher-profile-coming-soon')">서비스 준비 중</button></div>
         </div>
-        <div class="panel library" style="margin-top:16px"><div class="panel-title"><div><h3>내 강의로 해설 테스트</h3><p>분석이 완료된 강의를 선택해 문제를 질문하고, 강의 내용을 반영한 답변을 직접 확인합니다.</p></div><span class="pill">강사 미리보기</span></div><label class="field-label" for="teacher-preview-lecture">테스트할 강의</label><select class="field" id="teacher-preview-lecture"><option value="">분석 완료된 강의가 없습니다</option></select><label class="field-label" for="teacher-preview-text">질문 (선택)</label><textarea class="field" id="teacher-preview-text" maxlength="3000" placeholder="문제 사진을 올리고 필요한 질문을 적어 주세요."></textarea><label class="upload-zone" for="teacher-preview-file" style="margin-top:12px"><input id="teacher-preview-file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"><span class="upload-icon">↑</span><strong>테스트할 문제 사진 또는 PDF 선택</strong><span>JPG, PNG, WebP, PDF · 최대 10MB · 테스트 후 임시 파일 삭제</span></label><div class="file-state" id="teacher-preview-state" aria-live="polite"></div><button class="button primary" id="teacher-preview-submit" type="button" style="width:100%;margin-top:14px" onclick="submitTeacherPreviewQuestion()">내 강의로 답변 확인하기</button><div class="panel" id="teacher-preview-result" hidden style="margin-top:18px"><div class="panel-title"><div><h3>강의 내용에 연결한 해설</h3><p>이 결과는 선택한 강의 프로필과 테스트 문제를 바탕으로 생성했습니다.</p></div><span class="pill">SoLiT</span></div><div id="teacher-preview-answer" class="student-answer-content"></div></div></div>
+        <div class="panel library" style="margin-top:16px"><div class="panel-title"><div><h3>내 강의로 해설 테스트</h3><p>분석이 완료된 강의를 선택해 문제를 질문하고, 강의 내용을 반영한 답변을 직접 확인합니다.</p></div><span class="pill">강사 미리보기</span></div><label class="field-label" for="teacher-preview-folder">1. 강의 폴더</label><select class="field" id="teacher-preview-folder"><option value="">분석 완료된 강의 폴더 선택</option></select><label class="field-label" for="teacher-preview-lecture">2. 테스트할 강의</label><select class="field" id="teacher-preview-lecture" disabled><option value="">먼저 폴더를 선택해 주세요</option></select><label class="field-label" for="teacher-preview-file" style="margin-top:15px">3. 테스트할 문제</label><label class="upload-zone" for="teacher-preview-file" style="margin-top:6px"><input id="teacher-preview-file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"><span class="upload-icon">↑</span><strong>문제 사진 또는 PDF 선택</strong><span class="upload-selected-file" id="teacher-preview-file-name" aria-live="polite">선택된 파일 없음</span><span>JPG, PNG, WebP, PDF · 최대 10MB · 테스트 후 임시 파일 삭제</span></label><label class="field-label" for="teacher-preview-text">질문 (선택)</label><textarea class="field" id="teacher-preview-text" maxlength="3000" placeholder="문제와 관련해 추가로 질문할 내용이 있으면 적어 주세요."></textarea><span class="visually-hidden" id="teacher-preview-state" role="status" aria-live="polite"></span><button class="button primary" id="teacher-preview-submit" type="button" style="width:100%;margin-top:14px" aria-live="polite" onclick="submitTeacherPreviewQuestion()">답변 확인하기</button><div class="panel" id="teacher-preview-result" hidden style="margin-top:18px"><div class="panel-title"><div><h3>강의 내용에 연결한 해설</h3><p>이 결과는 선택한 강의 프로필과 테스트 문제를 바탕으로 생성했습니다.</p></div><span class="pill">SoLiT</span></div><div id="teacher-preview-answer" class="student-answer-content"></div></div></div>
         <div class="panel library teacher-drive-panel" id="operator-drive-panel" hidden><div class="panel-title"><div><h3>SoLiT 공용 Google Drive</h3><p>운영자 계정의 Drive를 강의 영상 저장소로 연결합니다.</p></div><span class="pill" id="operator-drive-state">연결 확인 중</span></div><p class="file-state" id="operator-drive-email" aria-live="polite"></p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button class="button primary" id="operator-drive-connect" type="button" onclick="connectOperatorDrive()">공용 Drive 연결</button><button class="button quiet" id="operator-drive-disconnect" type="button" onclick="disconnectOperatorDrive()" hidden>연결 해제</button></div><p class="notice">운영자 계정 하나만 연결합니다. 강사와 학생은 Drive에 직접 접근하지 않고 SoLiT 안에서 권한에 따라 자료를 이용합니다.</p></div>
         <div class="panel library teacher-folder-panel"><div class="panel-title"><div><h3>강의 폴더 관리</h3><p>강의를 묶어 정리하고, 수강생별 이용 권한을 설정할 수 있습니다.</p></div><span class="pill">내 폴더</span></div><div class="folder-create-row"><input class="field" id="teacher-folder-new-name" type="text" maxlength="100" placeholder="새 폴더 이름"><button class="button primary" id="teacher-folder-create" type="button" onclick="createTeacherFolder()">폴더 만들기</button></div><p class="file-state" id="teacher-folder-status" role="status" aria-live="polite"></p><div class="teacher-folder-list" id="teacher-folder-list"><p class="notice">폴더를 불러오는 중입니다.</p></div></div>
         <div class="panel library"><div class="panel-title"><div><h3>수강생 등록</h3><p>학생 이메일을 등록하고 이용할 강의 폴더를 지정합니다.</p></div><span class="pill">폴더별 이용 권한</span></div><label class="field-label" for="roster-student-email">학생 이메일</label><input class="field" id="roster-student-email" type="email" placeholder="student@example.com" autocomplete="off"><div class="field-label">이용 가능한 폴더</div><div class="folder-access-list" id="teacher-folder-options"><p class="notice">먼저 강의를 업로드하면 폴더를 선택할 수 있습니다.</p></div><button class="button primary" id="roster-register-button" type="button" onclick="registerStudent()">수강생 등록 / 권한 변경</button><p class="file-state" id="roster-status" role="status" aria-live="polite"></p><div id="teacher-roster-list"><p class="notice">등록된 수강생이 여기에 표시됩니다.</p></div><p class="notice">학생에게 별도 초대 메일은 발송되지 않습니다. 등록한 이메일과 같은 주소로 학생이 가입하고 이메일 인증을 마치면 폴더 이용 권한이 연결됩니다. 등록된 이메일을 다시 입력하면 폴더 권한을 변경할 수 있습니다.</p></div>
-        <div class="panel library"><div class="panel-title"><div><h3>내 자료</h3><p>업로드한 강의 영상과 분석 진행 상태</p></div><span class="pill">개인 자료</span></div><p class="notice" id="teacher-analysis-notice" role="status" aria-live="polite">강의 상태는 이 화면에서 자동으로 갱신됩니다.</p><div id="teacher-lecture-list"><p class="notice">업로드한 영상이 여기에 표시됩니다.</p></div><p class="notice">분석 대기 상태는 작업자가 아직 가져가지 않았다는 뜻입니다. ‘분석 시작’으로 바뀌면 영상 처리와 강의 내용 분석이 진행 중입니다.</p></div>
+        <div class="panel library"><div class="panel-title"><div><h3>내 자료</h3><p>업로드한 강의 영상과 분석 진행 상태</p></div><span class="pill">개인 자료</span></div><p class="notice" id="teacher-analysis-notice" role="status" aria-live="polite" hidden></p><div id="teacher-lecture-list"><p class="notice">업로드한 영상이 여기에 표시됩니다.</p></div></div>
       </div>
     </section>
 
@@ -649,6 +661,7 @@
     let toastTimer;
     let teacherAnalysisRefreshTimer=null;
     let teacherLectureStatuses=new Map();
+    let teacherPreviewReadyLectures=[];
     let previousPage = 'home';
     let demoAttachments=[];
     let demoUsedObjectUrls=[];
@@ -1264,7 +1277,17 @@
     document.getElementById('demo-question-file').addEventListener('change',handleDemoFileChange);
     document.getElementById('demo-question-text').addEventListener('input',()=>{const button=document.getElementById('demo-send-button');button.disabled=!demoAttachments.length&&!document.getElementById('demo-question-text').value.trim();if(button.disabled)setDemoAttention([]);else setDemoAttention([button])});
     document.getElementById('teacher-lecture-file').addEventListener('change',event=>{const file=event.target.files[0];const state=document.getElementById('teacher-lecture-state');state.textContent=file?`${file.name} · ${formatBytes(file.size)}`:'';state.title=file?file.name:''});
-    document.getElementById('teacher-preview-file').addEventListener('change',event=>{const file=event.target.files[0];document.getElementById('teacher-preview-state').textContent=file?`${file.name} · ${formatBytes(file.size)}`:''});
+    document.getElementById('teacher-preview-file').addEventListener('change',event=>{const file=event.target.files[0];document.getElementById('teacher-preview-file-name').textContent=file?`${file.name} · ${formatBytes(file.size)}`:'선택된 파일 없음';resetTeacherPreviewButton()});
+    document.getElementById('teacher-preview-folder').addEventListener('change',()=>{updateTeacherPreviewLectureOptions();resetTeacherPreviewButton()});
+    document.getElementById('teacher-preview-lecture').addEventListener('change',resetTeacherPreviewButton);
+    document.getElementById('teacher-preview-text').addEventListener('input',resetTeacherPreviewButton);
+    document.getElementById('teacher-lecture-list').addEventListener('click',event=>{
+      const button=event.target.closest('[data-lecture-action]');if(!button)return;
+      const row=button.closest('.teacher-lecture-row');if(!row)return;
+      if(button.dataset.lectureAction==='edit')beginTeacherLectureTitleEdit(row);
+      else if(button.dataset.lectureAction==='save')saveTeacherLectureTitle(row);
+      else if(button.dataset.lectureAction==='cancel')cancelTeacherLectureTitleEdit(row);
+    });
     document.getElementById('student-question-file').addEventListener('change',event=>{const file=event.target.files[0];document.getElementById('student-question-state').textContent=file?`${file.name} · ${formatBytes(file.size)}`:''});
     function formatBytes(bytes){return bytes<1024*1024?`${Math.ceil(bytes/1024)}KB`:`${(bytes/1024/1024).toFixed(1)}MB`}
     function getVideoDurationSeconds(file){return new Promise((resolve,reject)=>{const video=document.createElement('video');const url=URL.createObjectURL(file);const cleanup=()=>{video.removeAttribute('src');video.load();URL.revokeObjectURL(url)};video.preload='metadata';video.onloadedmetadata=()=>{const duration=video.duration;cleanup();Number.isFinite(duration)&&duration>0?resolve(duration):reject(new Error('영상 길이를 확인하지 못했습니다.'))};video.onerror=()=>{cleanup();reject(new Error('영상 길이를 읽지 못했습니다. 파일을 확인해 주세요.'))};video.src=url})}
@@ -1364,9 +1387,9 @@
       const host=document.getElementById('teacher-lecture-list');if(!host||!authClient)return;
       const {data:{user},error:userError}=await authClient.auth.getUser();if(userError||!user)return;
       const {data,error}=await authClient.from('lectures').select('id,title,folder_name,original_filename,status,created_at').eq('teacher_id',user.id).order('created_at',{ascending:false});
-      if(error){host.innerHTML='<p class="notice">업로드 자료를 불러오지 못했습니다.</p>';fillTeacherPreviewLectures([]);return}
-      if(!data?.length){host.innerHTML='<p class="notice">업로드한 영상이 여기에 표시됩니다.</p>';teacherLectureStatuses=new Map();fillTeacherPreviewLectures([]);return []}
       const notice=document.getElementById('teacher-analysis-notice');
+      if(error){host.innerHTML='<p class="notice">업로드 자료를 불러오지 못했습니다.</p>';if(notice)notice.hidden=true;fillTeacherPreviewLectures([]);return}
+      if(!data?.length){host.innerHTML='<p class="notice">업로드한 영상이 여기에 표시됩니다.</p>';teacherLectureStatuses=new Map();if(notice)notice.hidden=true;fillTeacherPreviewLectures([]);return []}
       const currentStatuses=new Map(data.map(item=>[item.id,{status:item.status,title:item.title}]));
       for(const item of data){
         const previous=teacherLectureStatuses.get(item.id);
@@ -1379,32 +1402,84 @@
       const processingCount=data.filter(item=>item.status==='processing').length;
       const failedCount=data.filter(item=>item.status==='failed').length;
       if(notice){
-        if(processingCount&&queuedCount)notice.textContent=`분석 중 ${processingCount}개 · 대기열 ${queuedCount}개입니다. 진행 상태는 약 20초마다 자동 갱신됩니다.`;
-        else if(processingCount)notice.textContent=`분석을 시작한 강의 ${processingCount}개가 영상 처리와 강의 내용 분석을 진행 중입니다. 진행 상태는 약 20초마다 자동 갱신됩니다.`;
-        else if(queuedCount)notice.textContent=`대기열에 등록된 강의 ${queuedCount}개가 작업 시작을 기다리고 있습니다. VESSL 분석 워커가 실행되면 시작되며, 이 화면에서 상태를 자동으로 확인합니다.`;
-        else if(failedCount)notice.textContent=`분석에 실패한 강의가 ${failedCount}개 있습니다. 강의 상태를 확인하고 분석 프로그램 로그를 살펴봐 주세요.`;
-        else notice.textContent='등록된 강의의 분석이 완료됐습니다.';
+        if(processingCount&&queuedCount){notice.hidden=false;notice.textContent=`분석 중 ${processingCount}개 · 대기열 ${queuedCount}개입니다. 진행 상태는 약 20초마다 자동 갱신됩니다.`}
+        else if(processingCount){notice.hidden=false;notice.textContent=`분석을 시작한 강의 ${processingCount}개가 영상 처리와 강의 내용 분석을 진행 중입니다. 진행 상태는 약 20초마다 자동 갱신됩니다.`}
+        else if(queuedCount){notice.hidden=false;notice.textContent=`대기열에 등록된 강의 ${queuedCount}개가 작업 시작을 기다리고 있습니다. VESSL 분석 워커가 실행되면 시작됩니다.`}
+        else if(failedCount){notice.hidden=false;notice.textContent=`분석에 실패한 강의가 ${failedCount}개 있습니다. 강의 상태와 분석 프로그램 로그를 확인해 주세요.`}
+        else{notice.hidden=true;notice.textContent=''}
       }
       const grouped=new Map();for(const item of data){const folder=(item.folder_name||'기본 폴더').trim();if(!grouped.has(folder))grouped.set(folder,[]);grouped.get(folder).push(item)}
-      const statusCopy={uploaded:['대기열 등록','대기열에 등록됐습니다. VESSL 분석 작업자가 가져가면 분석이 시작됩니다.'],processing:['분석 시작','작업자가 영상을 가져왔습니다. 영상 처리와 강의 내용 분석을 진행 중입니다.'],ready:['분석 완료','강의 내용 분석이 완료되어 결과가 저장됐습니다.'],failed:['분석 실패','자동 분석에 실패했습니다. 분석 프로그램 로그를 확인해 주세요.']};
-      host.innerHTML=[...grouped.entries()].map(([folder,items])=>`<section class="teacher-lecture-folder-group"><div class="teacher-lecture-group-head"><strong>${escapeHTML(folder)}</strong><span class="teacher-lecture-group-count">${items.length}개 강의</span></div><div class="teacher-lecture-group-list">${items.map(item=>{const [label,detail]=statusCopy[item.status]||statusCopy.uploaded;return `<div class="teacher-lecture-row"><div class="teacher-lecture-main"><div class="teacher-lecture-topline"><strong class="teacher-lecture-title">${escapeHTML(item.title)}</strong><span class="pill">${label}</span></div><p class="teacher-lecture-progress">${detail}</p><div class="teacher-lecture-meta"><span class="teacher-lecture-meta-label">원본 파일</span><span class="teacher-lecture-filename" title="${escapeHTML(item.original_filename)}">${escapeHTML(item.original_filename)}</span><time class="teacher-lecture-date">${new Date(item.created_at).toLocaleDateString('ko-KR')}</time></div></div></div>`}).join('')}</div></section>`).join('');
+      const statusCopy={uploaded:['대기열 등록','대기열에 등록됐습니다. VESSL 분석 작업자가 가져가면 분석이 시작됩니다.'],processing:['분석 시작','작업자가 영상을 가져왔습니다. 영상 처리와 강의 내용 분석을 진행 중입니다.'],ready:['분석 완료',''],failed:['분석 실패','자동 분석에 실패했습니다. 분석 프로그램 로그를 확인해 주세요.']};
+      host.innerHTML=[...grouped.entries()].map(([folder,items])=>`<section class="teacher-lecture-folder-group"><div class="teacher-lecture-group-head"><strong>${escapeHTML(folder)}</strong><span class="teacher-lecture-group-count">${items.length}개 강의</span></div><div class="teacher-lecture-group-list">${items.map(item=>{const [label,detail]=statusCopy[item.status]||statusCopy.uploaded;return `<div class="teacher-lecture-row" id="teacher-lecture-row-${escapeHTML(item.id)}"><div class="teacher-lecture-main"><div class="teacher-lecture-topline"><div class="teacher-lecture-title-line"><strong class="teacher-lecture-title">${escapeHTML(item.title)}</strong><button class="button quiet teacher-lecture-title-edit" type="button" data-lecture-action="edit" data-lecture-id="${escapeHTML(item.id)}">제목 수정</button></div><span class="pill">${label}</span></div>${detail?`<p class="teacher-lecture-progress">${detail}</p>`:''}<div class="teacher-lecture-meta"><span class="teacher-lecture-meta-label">원본 파일</span><span class="teacher-lecture-filename" title="${escapeHTML(item.original_filename)}">${escapeHTML(item.original_filename)}</span><time class="teacher-lecture-date">${new Date(item.created_at).toLocaleDateString('ko-KR')}</time></div></div></div>`}).join('')}</div></section>`).join('');
       fillTeacherPreviewLectures(data);
       return data;
     }
+    function beginTeacherLectureTitleEdit(row){
+      if(row.dataset.editing==='true')return;
+      const title=row.querySelector('.teacher-lecture-title');const editButton=row.querySelector('[data-lecture-action="edit"]');
+      if(!title||!editButton)return;
+      row.dataset.editing='true';row.dataset.originalTitle=title.textContent;
+      const editor=document.createElement('div');editor.className='teacher-title-editor';
+      const input=document.createElement('input');input.className='field';input.type='text';input.maxLength=160;input.value=title.textContent;input.setAttribute('aria-label','새 강의 제목');
+      const save=document.createElement('button');save.type='button';save.className='button primary';save.dataset.lectureAction='save';save.textContent='저장';
+      const cancel=document.createElement('button');cancel.type='button';cancel.className='button quiet';cancel.dataset.lectureAction='cancel';cancel.textContent='취소';
+      const error=document.createElement('p');error.className='teacher-title-edit-error';error.hidden=true;error.setAttribute('role','status');
+      editor.append(input,save,cancel,error);title.replaceWith(editor);editButton.hidden=true;input.focus();input.select();
+    }
+    function cancelTeacherLectureTitleEdit(row){
+      const editor=row.querySelector('.teacher-title-editor');if(!editor)return;
+      const title=document.createElement('strong');title.className='teacher-lecture-title';title.textContent=row.dataset.originalTitle||'';
+      editor.replaceWith(title);const editButton=row.querySelector('[data-lecture-action="edit"]');if(editButton)editButton.hidden=false;
+      delete row.dataset.editing;delete row.dataset.originalTitle;
+    }
+    async function saveTeacherLectureTitle(row){
+      const editor=row.querySelector('.teacher-title-editor');const input=editor?.querySelector('input');const save=editor?.querySelector('[data-lecture-action="save"]');const errorLabel=editor?.querySelector('.teacher-title-edit-error');
+      const title=input?.value.trim()||'';const lectureId=row.id.replace('teacher-lecture-row-','');
+      if(!title){errorLabel.textContent='강의 제목을 입력해 주세요.';errorLabel.hidden=false;input?.focus();return}
+      save.disabled=true;save.textContent='저장 중…';if(errorLabel)errorLabel.hidden=true;
+      try{
+        const {error}=await authClient.rpc('rename_teacher_lecture',{p_lecture_id:lectureId,p_title:title});if(error)throw error;
+        toast('강의 제목을 수정했습니다.');await loadTeacherWorkspace();
+      }catch(error){
+        if(errorLabel){errorLabel.textContent=`제목을 수정하지 못했습니다: ${error?.message||'잠시 후 다시 시도해 주세요.'}`;errorLabel.hidden=false}
+        save.disabled=false;save.textContent='저장';input?.focus();
+      }
+    }
     function fillTeacherPreviewLectures(lectures=[]){
-      const select=document.getElementById('teacher-preview-lecture');if(!select)return;
-      const previous=select.value;const ready=(lectures||[]).filter(lecture=>lecture.status==='ready');
-      select.innerHTML=ready.length?'<option value="">분석 완료된 강의 선택</option>'+ready.map(lecture=>`<option value="${escapeHTML(lecture.id)}">${escapeHTML(lecture.folder_name||'기본 폴더')} · ${escapeHTML(lecture.title)}</option>`).join(''):'<option value="">분석 완료된 강의가 없습니다</option>';
-      if(ready.some(lecture=>lecture.id===previous))select.value=previous;
-      document.getElementById('teacher-preview-submit').disabled=!ready.length;
+      const folderSelect=document.getElementById('teacher-preview-folder');const lectureSelect=document.getElementById('teacher-preview-lecture');if(!folderSelect||!lectureSelect)return;
+      const previousFolder=folderSelect.value;const previousLecture=lectureSelect.value;
+      teacherPreviewReadyLectures=(lectures||[]).filter(lecture=>lecture.status==='ready');
+      const folders=[...new Set(teacherPreviewReadyLectures.map(teacherPreviewFolderName))].sort((a,b)=>a.localeCompare(b,'ko'));
+      folderSelect.innerHTML=folders.length?'<option value="">분석 완료된 강의 폴더 선택</option>'+folders.map(folder=>`<option value="${escapeHTML(folder)}">${escapeHTML(folder)}</option>`).join(''):'<option value="">분석 완료된 강의 폴더가 없습니다</option>';
+      folderSelect.disabled=!folders.length;
+      if(folders.includes(previousFolder))folderSelect.value=previousFolder;
+      updateTeacherPreviewLectureOptions(previousLecture);
+      const submitButton=document.getElementById('teacher-preview-submit');submitButton.disabled=!teacherPreviewReadyLectures.length||submitButton.dataset.state==='busy';
+    }
+    function teacherPreviewFolderName(lecture){return (lecture.folder_name||'기본 폴더').trim()||'기본 폴더'}
+    function updateTeacherPreviewLectureOptions(preferredLecture=''){
+      const folderSelect=document.getElementById('teacher-preview-folder');const lectureSelect=document.getElementById('teacher-preview-lecture');if(!folderSelect||!lectureSelect)return;
+      const folder=folderSelect.value;const lectures=teacherPreviewReadyLectures.filter(lecture=>teacherPreviewFolderName(lecture)===folder);
+      lectureSelect.innerHTML=folder?lectures.length?'<option value="">분석 완료된 강의 선택</option>'+lectures.map(lecture=>`<option value="${escapeHTML(lecture.id)}">${escapeHTML(lecture.title)}</option>`).join(''):'<option value="">이 폴더에 분석 완료된 강의가 없습니다</option>':'<option value="">먼저 폴더를 선택해 주세요</option>';
+      lectureSelect.disabled=!folder||!lectures.length;
+      if(lectures.some(lecture=>lecture.id===preferredLecture))lectureSelect.value=preferredLecture;
+    }
+    function setTeacherPreviewButtonState(state,label,detail=''){
+      const button=document.getElementById('teacher-preview-submit');const status=document.getElementById('teacher-preview-state');
+      button.dataset.state=state;button.textContent=label;button.title=detail;status.textContent=detail||label;
+    }
+    function resetTeacherPreviewButton(){
+      const button=document.getElementById('teacher-preview-submit');if(!button||button.disabled)return;
+      setTeacherPreviewButtonState('idle','답변 확인하기');
     }
     async function submitTeacherPreviewQuestion(){
-      const select=document.getElementById('teacher-preview-lecture');const text=document.getElementById('teacher-preview-text').value.trim();const file=document.getElementById('teacher-preview-file').files[0];
-      const state=document.getElementById('teacher-preview-state');const button=document.getElementById('teacher-preview-submit');
-      if(!select.value){state.textContent='분석이 완료된 본인 강의를 선택해 주세요.';return}
-      if(!text&&!file){state.textContent='질문 내용을 적거나 테스트 문제를 선택해 주세요.';return}
-      let mime=null;if(file){mime=inferredMime(file);if(!['image/jpeg','image/png','image/webp','application/pdf'].includes(mime)){state.textContent='JPG, PNG, WebP, PDF 파일만 올릴 수 있습니다.';return}if(file.size>10*1024*1024){state.textContent='문제 파일은 10MB 이하만 처리할 수 있습니다.';return}}
-      button.disabled=true;state.textContent='내 강의 분석 내용으로 답변을 준비하고 있습니다…';document.getElementById('teacher-preview-result').hidden=true;
+      const folderSelect=document.getElementById('teacher-preview-folder');const select=document.getElementById('teacher-preview-lecture');const text=document.getElementById('teacher-preview-text').value.trim();const file=document.getElementById('teacher-preview-file').files[0];
+      const button=document.getElementById('teacher-preview-submit');
+      if(!folderSelect.value){setTeacherPreviewButtonState('error','오류 · 강의 폴더를 선택해 주세요');return}
+      if(!select.value){setTeacherPreviewButtonState('error','오류 · 폴더 안의 강의를 선택해 주세요');return}
+      if(!text&&!file){setTeacherPreviewButtonState('error','오류 · 질문이나 문제 파일을 입력해 주세요');return}
+      let mime=null;if(file){mime=inferredMime(file);if(!['image/jpeg','image/png','image/webp','application/pdf'].includes(mime)){setTeacherPreviewButtonState('error','오류 · 지원하지 않는 파일 형식입니다','JPG, PNG, WebP, PDF 파일만 올릴 수 있습니다.');return}if(file.size>10*1024*1024){setTeacherPreviewButtonState('error','오류 · 파일이 10MB를 초과합니다','문제 파일은 10MB 이하만 처리할 수 있습니다.');return}}
+      button.disabled=true;setTeacherPreviewButtonState('busy','답변 생성 중…','강의 내용과 문제를 바탕으로 답변을 생성하고 있습니다.');document.getElementById('teacher-preview-result').hidden=true;
       let temporaryPath=null;
       try{
         const teacher=await currentUserForUpload('teacher');
@@ -1414,11 +1489,11 @@
         if(data?.error||typeof data?.answer!=='string'||!data.answer.trim())throw new Error(data?.error||'답변을 받지 못했습니다.');
         const result=document.getElementById('teacher-preview-result');const content=document.getElementById('teacher-preview-answer');content.innerHTML=renderEvaluationMarkdown(data.answer);result.hidden=false;
         if(window.MathJax?.typesetPromise)window.MathJax.typesetPromise([content]).catch(error=>console.warn('Answer math rendering failed:',error));
-        recordAppAnalytics('teacher_preview_answer_generated','source=lecture_profile');state.textContent='답변을 만들었습니다. 아래에서 강의 내용이 어떻게 반영됐는지 확인해 보세요.';result.scrollIntoView({behavior:'smooth',block:'start'});
-      }catch(error){state.textContent=`답변을 만들지 못했습니다: ${error?.message||'잠시 후 다시 시도해 주세요.'}`}
+        recordAppAnalytics('teacher_preview_answer_generated','source=lecture_profile');setTeacherPreviewButtonState('success','답변 생성 완료','아래에서 강의 내용이 어떻게 반영됐는지 확인해 보세요.');result.scrollIntoView({behavior:'smooth',block:'start'});
+      }catch(error){setTeacherPreviewButtonState('error','오류 발생 · 입력을 유지했습니다','답변을 만들지 못했습니다: '+(error?.message||'잠시 후 다시 시도해 주세요.'))}
       finally{
         if(temporaryPath)await authClient.storage.from('question-images').remove([temporaryPath]).catch(()=>{});
-        button.disabled=false;
+        button.disabled=!teacherPreviewReadyLectures.length;
       }
     }
     async function loadTeacherFolders(lectures=[]){

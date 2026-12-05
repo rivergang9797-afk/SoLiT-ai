@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#f1efe7">
   <meta name="description" content="강의에서 배운 개념을 학생의 문제 풀이까지 연결하는 SoLiT 체험 화면입니다.">
   <title>SoLiT 체험 | 강의에서 문제 풀이까지</title>
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4/dist/tus.min.js"></script>
   <script src="supabase-config.js"></script>
@@ -494,6 +495,7 @@
           <div class="upload-card"><span class="pill">LECTURE PROFILE</span><h3 style="margin-top:16px">강의 영상</h3><p>업로드가 끝나면 분석 대기열에 등록됩니다. 분석 시작 여부와 진행 상태는 아래 ‘내 자료’에서 확인할 수 있습니다.</p><label class="field-label" for="teacher-lecture-title">강의 제목</label><input class="field" id="teacher-lecture-title" type="text" maxlength="160" placeholder="강의 제목"><label class="field-label" for="teacher-lecture-folder">강의 폴더</label><select class="field" id="teacher-lecture-folder"><option value="">먼저 폴더를 만들어 주세요</option></select><label class="upload-zone" for="teacher-lecture-file" style="margin-top:12px"><input id="teacher-lecture-file" type="file" accept="video/mp4,video/quicktime,video/webm"><span class="upload-icon">↑</span><strong>강의 영상 선택</strong><span>MP4, MOV, WebM · 최대 120분</span></label><div class="file-state" id="teacher-lecture-state" aria-live="polite"></div><button class="button primary" id="teacher-lecture-upload" type="button" style="width:100%;margin-top:14px" onclick="uploadLecture()">영상 업로드</button></div>
           <div class="upload-card"><span class="pill">TEACHER PROFILE</span><h3 style="margin-top:16px">문제풀이 영상 분석</h3><p>여러 문제풀이 영상에서 강사의 공통된 풀이·설명 방식을 추출하는 기능입니다.</p><button class="button" onclick="go('teacher-profile-coming-soon')">서비스 준비 중</button></div>
         </div>
+        <div class="panel library" style="margin-top:16px"><div class="panel-title"><div><h3>내 강의로 해설 테스트</h3><p>분석이 완료된 강의를 선택해 문제를 질문하고, 강의 내용을 반영한 답변을 직접 확인합니다.</p></div><span class="pill">강사 미리보기</span></div><label class="field-label" for="teacher-preview-lecture">테스트할 강의</label><select class="field" id="teacher-preview-lecture"><option value="">분석 완료된 강의가 없습니다</option></select><label class="field-label" for="teacher-preview-text">질문 (선택)</label><textarea class="field" id="teacher-preview-text" maxlength="3000" placeholder="문제 사진을 올리고 필요한 질문을 적어 주세요."></textarea><label class="upload-zone" for="teacher-preview-file" style="margin-top:12px"><input id="teacher-preview-file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"><span class="upload-icon">↑</span><strong>테스트할 문제 사진 또는 PDF 선택</strong><span>JPG, PNG, WebP, PDF · 최대 10MB · 테스트 후 임시 파일 삭제</span></label><div class="file-state" id="teacher-preview-state" aria-live="polite"></div><button class="button primary" id="teacher-preview-submit" type="button" style="width:100%;margin-top:14px" onclick="submitTeacherPreviewQuestion()">내 강의로 답변 확인하기</button><div class="panel" id="teacher-preview-result" hidden style="margin-top:18px"><div class="panel-title"><div><h3>강의 내용에 연결한 해설</h3><p>이 결과는 선택한 강의 프로필과 테스트 문제를 바탕으로 생성했습니다.</p></div><span class="pill">SoLiT</span></div><div id="teacher-preview-answer" class="student-answer-content"></div></div></div>
         <div class="panel library teacher-drive-panel" id="operator-drive-panel" hidden><div class="panel-title"><div><h3>SoLiT 공용 Google Drive</h3><p>운영자 계정의 Drive를 강의 영상 저장소로 연결합니다.</p></div><span class="pill" id="operator-drive-state">연결 확인 중</span></div><p class="file-state" id="operator-drive-email" aria-live="polite"></p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button class="button primary" id="operator-drive-connect" type="button" onclick="connectOperatorDrive()">공용 Drive 연결</button><button class="button quiet" id="operator-drive-disconnect" type="button" onclick="disconnectOperatorDrive()" hidden>연결 해제</button></div><p class="notice">운영자 계정 하나만 연결합니다. 강사와 학생은 Drive에 직접 접근하지 않고 SoLiT 안에서 권한에 따라 자료를 이용합니다.</p></div>
         <div class="panel library teacher-folder-panel"><div class="panel-title"><div><h3>강의 폴더 관리</h3><p>강의를 묶어 정리하고, 수강생별 이용 권한을 설정할 수 있습니다.</p></div><span class="pill">내 폴더</span></div><div class="folder-create-row"><input class="field" id="teacher-folder-new-name" type="text" maxlength="100" placeholder="새 폴더 이름"><button class="button primary" id="teacher-folder-create" type="button" onclick="createTeacherFolder()">폴더 만들기</button></div><p class="file-state" id="teacher-folder-status" role="status" aria-live="polite"></p><div class="teacher-folder-list" id="teacher-folder-list"><p class="notice">폴더를 불러오는 중입니다.</p></div></div>
         <div class="panel library"><div class="panel-title"><div><h3>수강생 등록</h3><p>학생 이메일을 등록하고 이용할 강의 폴더를 지정합니다.</p></div><span class="pill">폴더별 이용 권한</span></div><label class="field-label" for="roster-student-email">학생 이메일</label><input class="field" id="roster-student-email" type="email" placeholder="student@example.com" autocomplete="off"><div class="field-label">이용 가능한 폴더</div><div class="folder-access-list" id="teacher-folder-options"><p class="notice">먼저 강의를 업로드하면 폴더를 선택할 수 있습니다.</p></div><button class="button primary" id="roster-register-button" type="button" onclick="registerStudent()">수강생 등록 / 권한 변경</button><p class="file-state" id="roster-status" role="status" aria-live="polite"></p><div id="teacher-roster-list"><p class="notice">등록된 수강생이 여기에 표시됩니다.</p></div><p class="notice">학생에게 별도 초대 메일은 발송되지 않습니다. 등록한 이메일과 같은 주소로 학생이 가입하고 이메일 인증을 마치면 폴더 이용 권한이 연결됩니다. 등록된 이메일을 다시 입력하면 폴더 권한을 변경할 수 있습니다.</p></div>
@@ -540,7 +542,8 @@
     <section class="page" id="student-lecture">
       <div class="shell workspace">
         <div class="section-head"><div><p class="eyebrow">STUDENT QUESTIONS</p><h2>질문 자료 올리기</h2><p>문제 사진과 질문 내용을 비공개로 저장합니다.</p></div><button class="button quiet" onclick="go('student-dashboard')">← 내 강의</button></div>
-        <form class="panel" id="student-question-form" onsubmit="submitStudentQuestion(event)"><div class="panel-title"><div><h3>새 질문</h3><p>질문을 올릴 강의를 선택해 주세요.</p></div><span class="pill">내 질문</span></div><label class="field-label" for="student-question-lecture">강의</label><select class="field" id="student-question-lecture"><option value="">등록된 강의 선택</option></select><label class="field-label" for="student-question-text">질문 (선택)</label><textarea class="field" id="student-question-text" maxlength="3000" placeholder="어느 부분이 막혔는지 적어 주세요."></textarea><label class="upload-zone" for="student-question-file" style="margin-top:12px"><input id="student-question-file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"><span class="upload-icon">↑</span><strong>문제 사진 또는 PDF 선택</strong><span>JPG, PNG, WebP, PDF · 최대 10MB</span></label><div class="file-state" id="student-question-state" aria-live="polite"></div><button class="button primary" id="student-question-submit" type="submit" style="width:100%;margin-top:14px">질문 제출</button></form>
+        <form class="panel" id="student-question-form" onsubmit="submitStudentQuestion(event)"><div class="panel-title"><div><h3>새 질문</h3><p>문제 사진을 올리면 강의 분석 내용에 연결해 해설합니다.</p></div><span class="pill">내 질문</span></div><label class="field-label" for="student-question-lecture">강의</label><select class="field" id="student-question-lecture"><option value="">등록된 강의 선택</option></select><label class="field-label" for="student-question-text">질문 (선택)</label><textarea class="field" id="student-question-text" maxlength="3000" placeholder="어느 부분이 막혔는지 적어 주세요."></textarea><label class="upload-zone" for="student-question-file" style="margin-top:12px"><input id="student-question-file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"><span class="upload-icon">↑</span><strong>문제 사진 또는 PDF 선택</strong><span>JPG, PNG, WebP, PDF · 최대 10MB</span></label><div class="file-state" id="student-question-state" aria-live="polite"></div><button class="button primary" id="student-question-submit" type="submit" style="width:100%;margin-top:14px">질문하고 해설 받기</button></form>
+        <section class="panel" id="student-answer-result" hidden aria-live="polite" style="margin-top:16px"><div class="panel-title"><div><h3>강의 내용에 연결한 해설</h3><p>선택한 강의의 분석 내용과 문제를 함께 참고했습니다.</p></div><span class="pill">SoLiT</span></div><div id="student-answer-content" class="student-answer-content"></div></section>
       </div>
     </section>
 
@@ -657,6 +660,77 @@
     let demoTypingCount=0;
     let demoScrollFrame=null;
     let completedDemoProblems=new Set();
+    let retryStudentQuestionId=null;
+    let solitFinalProblems=new Set();
+    let generalEndSeenProblems=new Set();
+    let trackedCompleteProblems=new Set();
+    let demoSessionId='';
+
+    const ANALYTICS_SCRIPT_URL='https://script.google.com/macros/s/AKfycbyJRy8HQpkbYyDvud86WeiUWIZhhWlv1N1GCdfcn1IkIzzP0Un1pj28XK42FYmsJWLVhw/exec';
+    const INTERNAL_VISITOR_KEY='solit_internal_visitor';
+    const ATTRIBUTION_KEY='solit_campaign_attribution';
+    const internalAppParam=new URLSearchParams(location.search).get('internal');
+    try{if(internalAppParam==='1')localStorage.setItem(INTERNAL_VISITOR_KEY,'1');else if(internalAppParam==='0')localStorage.removeItem(INTERNAL_VISITOR_KEY)}catch(_){}
+    if(internalAppParam!==null){const cleanUrl=new URL(location.href);cleanUrl.searchParams.delete('internal');history.replaceState(history.state,'',cleanUrl.pathname+cleanUrl.search+cleanUrl.hash)}
+    function appVisitorId(){
+      const found=document.cookie.split('; ').find(row=>row.startsWith('user='));
+      if(found)return decodeURIComponent(found.slice(5));
+      const id=Math.random().toString(36).slice(2,8).toUpperCase();document.cookie=`user=${id}; max-age=${180*86400}; path=/; SameSite=Lax`;return id;
+    }
+    function appAttribution(){
+      const params=new URLSearchParams(location.search);const keys=['utm_source','utm_medium','utm_campaign','utm_content','utm_term'];
+      const current=Object.fromEntries(keys.filter(key=>params.has(key)).map(key=>[key,params.get(key)||'']));
+      try{
+        if(Object.keys(current).length){localStorage.setItem(ATTRIBUTION_KEY,JSON.stringify({...current,_savedAt:Date.now()}));sessionStorage.setItem(ATTRIBUTION_KEY,JSON.stringify(current));return current}
+        const saved=JSON.parse(localStorage.getItem(ATTRIBUTION_KEY)||'{}');
+        if(saved._savedAt&&Date.now()-saved._savedAt<30*86400000)return Object.fromEntries(keys.filter(key=>saved[key]).map(key=>[key,saved[key]]));
+        if(saved._savedAt)localStorage.removeItem(ATTRIBUTION_KEY);
+        return JSON.parse(sessionStorage.getItem(ATTRIBUTION_KEY)||'{}');
+      }catch(_){return current}
+    }
+    function analyticsPageUrl(){
+      const url=new URL(location.href);
+      ['access_token','refresh_token','code','token','token_hash','error_description'].forEach(key=>url.searchParams.delete(key));
+      const fragment=new URLSearchParams(url.hash.replace(/^#/,'').replace(/^\//,''));
+      if(['access_token','refresh_token','code','token','token_hash','error','error_description'].some(key=>fragment.has(key)))url.hash='';
+      return url.toString();
+    }
+    function analyticsReferrer(){
+      if(!document.referrer)return '';
+      try{
+        const url=new URL(document.referrer);
+        ['access_token','refresh_token','code','token','token_hash','error_description'].forEach(key=>url.searchParams.delete(key));
+        const fragment=new URLSearchParams(url.hash.replace(/^#/,'').replace(/^\//,''));
+        if(['access_token','refresh_token','code','token','token_hash','error','error_description'].some(key=>fragment.has(key)))url.hash='';
+        return url.toString();
+      }catch(_){return ''}
+    }
+    function recordAppAnalytics(eventName,section=''){
+      let internal=false;try{internal=localStorage.getItem(INTERNAL_VISITOR_KEY)==='1'}catch(_){}
+      if(internal||!window.jQuery||!ANALYTICS_SCRIPT_URL)return;
+      const attribution=Object.entries(appAttribution()).map(([key,value])=>`${key}=${value}`).join('; ');
+      let sessionId='';try{sessionId=demoSessionId||sessionStorage.getItem('solit_analytics_session')||''}catch(_){}
+      const payload={id:appVisitorId(),session_id:sessionId,event:eventName,scroll_depth:'',section,landingUrl:analyticsPageUrl(),utm:attribution,time_stamp:new Date().toISOString()};
+      $.ajax({url:ANALYTICS_SCRIPT_URL,dataType:'jsonp',timeout:10000,data:{action:'insert',table:'scroll_events',data:JSON.stringify(payload)},error:()=>console.warn('분석 이벤트 기록 응답을 확인하지 못했습니다:',eventName)});
+    }
+    function recordAppVisit(){
+      let internal=false;try{internal=localStorage.getItem(INTERNAL_VISITOR_KEY)==='1'}catch(_){}
+      if(internal||!window.jQuery||!ANALYTICS_SCRIPT_URL)return;
+      const utm=Object.entries(appAttribution()).map(([key,value])=>`${key}=${value}`).join('; ');
+      const mobile=/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+      const data={id:appVisitorId(),landingUrl:analyticsPageUrl(),ip:'',referer:analyticsReferrer(),time_stamp:new Date().toISOString(),utm,device:mobile?'mobile':'desktop'};
+      $.ajax({url:ANALYTICS_SCRIPT_URL,dataType:'jsonp',timeout:10000,data:{action:'insert',table:'visitors',data:JSON.stringify(data)},error:()=>console.warn('체험 화면 방문 기록 응답을 확인하지 못했습니다.')});
+    }
+    recordAppVisit();
+    function markDemoProblemProgress(problemId,kind){
+      if(!['002','007'].includes(problemId))return;
+      if(kind==='solit')solitFinalProblems.add(problemId);
+      if(kind==='general')generalEndSeenProblems.add(problemId);
+      if(solitFinalProblems.has(problemId)&&generalEndSeenProblems.has(problemId)&&!trackedCompleteProblems.has(problemId)){
+        trackedCompleteProblems.add(problemId);recordAppAnalytics('demo_problem_complete',`problem_${problemId}`);
+        if(trackedCompleteProblems.has('002')&&trackedCompleteProblems.has('007'))recordAppAnalytics('demo_completed','problems_002_007');
+      }
+    }
 
     let headerLoggedIn=false;
     function renderPage(id){
@@ -726,6 +800,9 @@
       demoAttachments=[];demoCourseSelected=false;activeProblem=null;activeStep=0;activeTarget=null;activeHistory=[];activeCurrentMessage='';
       demoResponseCount=0;demoTypingCount=0;
       completedDemoProblems=new Set();
+      solitFinalProblems=new Set();generalEndSeenProblems=new Set();trackedCompleteProblems=new Set();
+      demoSessionId=window.crypto?.randomUUID?.()||`${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+      recordAppAnalytics('demo_started','sample_demo');
       document.getElementById('demo-teacher-screen').hidden=false;document.getElementById('demo-student-screen').hidden=true;document.getElementById('demo-progress-next').hidden=false;
       document.getElementById('demo-progress-teacher').className='demo-progress-step active';document.getElementById('demo-progress-student').className='demo-progress-step';document.getElementById('demo-progress-teacher').setAttribute('aria-current','step');document.getElementById('demo-progress-student').removeAttribute('aria-current');
       document.getElementById('demo-course-cubic').setAttribute('aria-pressed','false');document.getElementById('demo-course-action-label').textContent='강의 선택 →';
@@ -802,7 +879,7 @@
       const bubble=document.createElement('div');bubble.className='bubble user';bubble.innerHTML=`${images}${escapeHTML(question||'이 문제를 강의 내용과 연결해 설명해 주세요.')}`;thread.appendChild(bubble);
       const responseHost=document.createElement('div');responseHost.className='demo-answer-host';responseHost.id=`demo-answer-${++demoResponseCount}`;thread.appendChild(responseHost);
       const sample=demoAttachments.find(item=>item.sampleId);
-      if(sample){document.querySelector(`.demo-example[data-problem="${sample.sampleId}"]`)?.setAttribute('hidden','');showDemoComparison(sample.sampleId,responseHost)}
+      if(sample){recordAppAnalytics('demo_problem_start',`problem_${sample.sampleId}`);document.querySelector(`.demo-example[data-problem="${sample.sampleId}"]`)?.setAttribute('hidden','');showDemoComparison(sample.sampleId,responseHost)}
       else{
         responseHost.innerHTML='<div class="bubble assistant" id="demo-upload-notice"></div>';
         streamPlainText(document.getElementById('demo-upload-notice'),'체험 화면에서는 첨부한 사진에 실시간 답변을 제공하지 않습니다. 답변 비교는 예시 문항 중에서 선택해 주세요.','general');
@@ -840,6 +917,23 @@
       takeaway.querySelector('.demo-takeaway-detail').textContent=messages.general.detail;
       column.hidden=false;takeaway.hidden=false;compareButton.hidden=true;
       typesetMath(generalAnswer);
+      recordAppAnalytics('demo_general_open',`problem_${problemId}`);
+      const endMarker=document.createElement('span');endMarker.className='demo-answer-end-marker';endMarker.setAttribute('aria-hidden','true');endMarker.style.cssText='display:block;width:100%;height:2px;margin-top:2px';
+      generalAnswer.after(endMarker);
+      if('IntersectionObserver'in window){
+        let visibleTimer=null;let markerVisible=false;
+        const clearVisibleTimer=()=>{if(visibleTimer!==null){clearTimeout(visibleTimer);visibleTimer=null}};
+        const onVisibilityChange=()=>{if(document.visibilityState!=='visible')clearVisibleTimer()};
+        const observer=new IntersectionObserver(entries=>{
+          const entry=entries[0];
+          markerVisible=Boolean(entry.isIntersecting&&entry.intersectionRatio>=0.95);
+          if(entry.isIntersecting&&entry.intersectionRatio>=0.95&&document.visibilityState==='visible'){
+            if(visibleTimer===null)visibleTimer=setTimeout(()=>{visibleTimer=null;if(!markerVisible||document.visibilityState!=='visible')return;observer.disconnect();document.removeEventListener('visibilitychange',onVisibilityChange);generalEndSeenProblems.add(problemId);recordAppAnalytics('demo_general_end',`problem_${problemId}`);markDemoProblemProgress(problemId,'general')},1000);
+          }else clearVisibleTimer();
+        },{threshold:[0,0.95,1]});
+        observer.observe(endMarker);
+        document.addEventListener('visibilitychange',onVisibilityChange);
+      }
       const alternative=problemId==='002'?'007':'002';
       const alternativeButton=document.querySelector(`.demo-example[data-problem="${alternative}"]`);
       const completedButton=document.querySelector(`.demo-example[data-problem="${problemId}"]`);
@@ -873,7 +967,7 @@
       for(const line of lines){
         if(line.trim()==='$$'){
           flushParagraph();flushList();
-          if(inMath){blocks.push(`<div class="evaluation-math">\\[${math.join('\n')}\\]</div>`);math=[];inMath=false;}
+          if(inMath){blocks.push(`<div class="evaluation-math">\\[${escape(math.join('\n'))}\\]</div>`);math=[];inMath=false;}
           else inMath=true;
           continue;
         }
@@ -887,7 +981,7 @@
         flushList();paragraph.push(line.trim());
       }
       flushParagraph();flushList();
-      if(math.length)blocks.push(`<div class="evaluation-math">\\[${math.join('\n')}\\]</div>`);
+      if(math.length)blocks.push(`<div class="evaluation-math">\\[${escape(math.join('\n'))}\\]</div>`);
       return blocks.join('');
     }
     async function guardedGo(id){
@@ -955,6 +1049,8 @@
           const displayName=form.querySelector(`#${role}-name`).value.trim();
           const {data,error}=await authClient.auth.signUp({email,password,options:{data:{display_name:displayName,role},emailRedirectTo:confirmationRedirect(role)}});
           if(error)throw error;
+          recordAppAnalytics('signup_submitted',`role=${role};confirmation_required=${data.session?'no':'yes'}`);
+          if(data.session)recordAppAnalytics('signup_confirmed',`role=${role}`);
           if(!data.session){toggleAuthMode(role);setAuthStatus(role,`인증 링크를 ${email} 주소로 보냈습니다. 메일의 인증 링크를 누르면 SoLiT에서 인증 완료를 안내합니다. 받은 편지함과 스팸함을 확인해 주세요.`,'success');return}
           await finishAuth(role);
         }else{
@@ -1002,18 +1098,19 @@
           title.textContent='인증 설정을 확인할 수 없습니다.';
           message.textContent='잠시 후 다시 시도해 주세요.';
         }else{
-          if(sessionError){
+          if(sessionError||!session?.user){
             title.textContent='인증 결과를 확인하지 못했습니다.';
-            message.textContent='로그인 화면에서 인증 메일을 다시 요청해 주세요.';
+            message.textContent='인증된 로그인 세션을 확인하지 못했습니다. 인증 링크가 유효했는지 확인한 뒤 로그인해 주세요. 로그인이 되지 않으면 인증 메일을 다시 요청해 주세요.';
           }else{
+            if(authCallback)recordAppAnalytics('signup_confirmed',`role=${confirmedRole}`);
             title.textContent='이메일 인증이 완료됐습니다.';
-            message.textContent=`${session?.user?.email||'가입한 이메일'} 확인이 끝났습니다. 로그인 화면으로 이동해 계속 진행해 주세요.`;
+            message.textContent=`${session.user.email||'가입한 이메일'} 확인이 끝났습니다. 로그인 화면으로 이동해 계속 진행해 주세요.`;
           }
         }
         history.replaceState(null,'',`${location.pathname}?auth=confirmed&role=${confirmedRole}#auth-confirmed`);
         return;
       }
-      const routeHash=location.hash.slice(1);const initial=routeHash.startsWith('page-')?routeHash.slice(5):routeHash;if(initial&&document.getElementById(initial)){go(initial);return}
+      const routeHash=location.hash.slice(1);const initial=routeHash.startsWith('page-')?routeHash.slice(5):routeHash;if(initial&&document.getElementById(initial)){if(initial==='teacher-login')recordAppAnalytics('teacher_entry_view','login_screen');go(initial);return}
       window.location.replace('index.html');
     }
     async function finishAuth(requestedRole){
@@ -1021,7 +1118,7 @@
       const {data:profile,error:profileError}=await authClient.from('profiles').select('role').eq('id',user.id).single();
       if(profileError||!profile)throw new Error('계정 프로필을 찾지 못했습니다. Supabase SQL 설정을 확인해 주세요.');
       if(profile.role!==requestedRole){await authClient.auth.signOut();throw new Error(`이 계정은 ${profile.role==='teacher'?'강사':'학생'} 계정입니다. 해당 로그인 화면을 이용해 주세요.`)}
-      setAuthStatus(requestedRole,'로그인되었습니다.','success');renderPage(requestedRole==='teacher'?'teacher-dashboard':'student-dashboard');if(requestedRole==='teacher'){loadTeacherWorkspace();startTeacherAnalysisRefresh()}else loadStudentWorkspace();
+      setAuthStatus(requestedRole,'로그인되었습니다.','success');renderPage(requestedRole==='teacher'?'teacher-dashboard':'student-dashboard');if(requestedRole==='teacher'){recordAppAnalytics('teacher_login_success','role=teacher');loadTeacherWorkspace();startTeacherAnalysisRefresh()}else loadStudentWorkspace();
     }
     function toast(message){
       const el=document.getElementById('toast');el.textContent=message;el.classList.add('show');
@@ -1133,6 +1230,8 @@
         const history=renderTutorHistory();
         chat.innerHTML=`<div class="chat-body">${history}<div class="bubble assistant"><div class="step-label">FINAL ANSWER</div>정답은 <strong>${activeProblem==='002'?'④ 3√5':'① 1'}</strong>입니다.</div><div class="final-answer-source">강의 정보를 반영한 SoLiT 모델이 실제로 생성한 답변입니다.</div></div>`;
         typesetMath(chat);
+        recordAppAnalytics('demo_solit_final',`problem_${activeProblem}`);
+        markDemoProblemProgress(activeProblem,'solit');
         const responseHost=chat.closest('.demo-answer-host');
         const solitTakeaway=responseHost?.querySelector('.demo-takeaway-card:not(.general)');
         const compareButton=responseHost?.querySelector('.demo-compare-button');
@@ -1165,6 +1264,7 @@
     document.getElementById('demo-question-file').addEventListener('change',handleDemoFileChange);
     document.getElementById('demo-question-text').addEventListener('input',()=>{const button=document.getElementById('demo-send-button');button.disabled=!demoAttachments.length&&!document.getElementById('demo-question-text').value.trim();if(button.disabled)setDemoAttention([]);else setDemoAttention([button])});
     document.getElementById('teacher-lecture-file').addEventListener('change',event=>{const file=event.target.files[0];const state=document.getElementById('teacher-lecture-state');state.textContent=file?`${file.name} · ${formatBytes(file.size)}`:'';state.title=file?file.name:''});
+    document.getElementById('teacher-preview-file').addEventListener('change',event=>{const file=event.target.files[0];document.getElementById('teacher-preview-state').textContent=file?`${file.name} · ${formatBytes(file.size)}`:''});
     document.getElementById('student-question-file').addEventListener('change',event=>{const file=event.target.files[0];document.getElementById('student-question-state').textContent=file?`${file.name} · ${formatBytes(file.size)}`:''});
     function formatBytes(bytes){return bytes<1024*1024?`${Math.ceil(bytes/1024)}KB`:`${(bytes/1024/1024).toFixed(1)}MB`}
     function getVideoDurationSeconds(file){return new Promise((resolve,reject)=>{const video=document.createElement('video');const url=URL.createObjectURL(file);const cleanup=()=>{video.removeAttribute('src');video.load();URL.revokeObjectURL(url)};video.preload='metadata';video.onloadedmetadata=()=>{const duration=video.duration;cleanup();Number.isFinite(duration)&&duration>0?resolve(duration):reject(new Error('영상 길이를 확인하지 못했습니다.'))};video.onerror=()=>{cleanup();reject(new Error('영상 길이를 읽지 못했습니다. 파일을 확인해 주세요.'))};video.src=url})}
@@ -1254,6 +1354,7 @@
         const session=await callDriveUpload('start',{title,folderId,folderName,filename:file.name,mimeType:mime,sizeBytes:file.size});
         const upload=await uploadDirectToDrive(session.uploadUrl,file,mime,(sent,total)=>{state.textContent=`강의 영상 업로드 중… ${Math.floor(sent/total*100)}%`},session.uploadSessionId);
         if(!upload.completed)await callDriveUpload('complete',{uploadSessionId:session.uploadSessionId,driveFileId:upload.driveFileId});
+        recordAppAnalytics('teacher_video_upload_queued','video=yes');
         state.textContent='업로드 완료 · 분석 대기열에 등록했습니다. 분석 시작 시 내 자료의 상태가 바뀝니다.';toast('강의 영상 업로드 완료 · 분석 대기열에 등록했습니다.');titleInput.value='';document.getElementById('teacher-lecture-file').value='';state.title='';
         await loadTeacherWorkspace();
       }catch(error){state.textContent=`업로드에 실패했습니다: ${error?.message||'잠시 후 다시 시도해 주세요.'}`;}
@@ -1263,8 +1364,8 @@
       const host=document.getElementById('teacher-lecture-list');if(!host||!authClient)return;
       const {data:{user},error:userError}=await authClient.auth.getUser();if(userError||!user)return;
       const {data,error}=await authClient.from('lectures').select('id,title,folder_name,original_filename,status,created_at').eq('teacher_id',user.id).order('created_at',{ascending:false});
-      if(error){host.innerHTML='<p class="notice">업로드 자료를 불러오지 못했습니다.</p>';return}
-      if(!data?.length){host.innerHTML='<p class="notice">업로드한 영상이 여기에 표시됩니다.</p>';teacherLectureStatuses=new Map();return []}
+      if(error){host.innerHTML='<p class="notice">업로드 자료를 불러오지 못했습니다.</p>';fillTeacherPreviewLectures([]);return}
+      if(!data?.length){host.innerHTML='<p class="notice">업로드한 영상이 여기에 표시됩니다.</p>';teacherLectureStatuses=new Map();fillTeacherPreviewLectures([]);return []}
       const notice=document.getElementById('teacher-analysis-notice');
       const currentStatuses=new Map(data.map(item=>[item.id,{status:item.status,title:item.title}]));
       for(const item of data){
@@ -1287,7 +1388,38 @@
       const grouped=new Map();for(const item of data){const folder=(item.folder_name||'기본 폴더').trim();if(!grouped.has(folder))grouped.set(folder,[]);grouped.get(folder).push(item)}
       const statusCopy={uploaded:['대기열 등록','대기열에 등록됐습니다. VESSL 분석 작업자가 가져가면 분석이 시작됩니다.'],processing:['분석 시작','작업자가 영상을 가져왔습니다. 영상 처리와 강의 내용 분석을 진행 중입니다.'],ready:['분석 완료','강의 내용 분석이 완료되어 결과가 저장됐습니다.'],failed:['분석 실패','자동 분석에 실패했습니다. 분석 프로그램 로그를 확인해 주세요.']};
       host.innerHTML=[...grouped.entries()].map(([folder,items])=>`<section class="teacher-lecture-folder-group"><div class="teacher-lecture-group-head"><strong>${escapeHTML(folder)}</strong><span class="teacher-lecture-group-count">${items.length}개 강의</span></div><div class="teacher-lecture-group-list">${items.map(item=>{const [label,detail]=statusCopy[item.status]||statusCopy.uploaded;return `<div class="teacher-lecture-row"><div class="teacher-lecture-main"><div class="teacher-lecture-topline"><strong class="teacher-lecture-title">${escapeHTML(item.title)}</strong><span class="pill">${label}</span></div><p class="teacher-lecture-progress">${detail}</p><div class="teacher-lecture-meta"><span class="teacher-lecture-meta-label">원본 파일</span><span class="teacher-lecture-filename" title="${escapeHTML(item.original_filename)}">${escapeHTML(item.original_filename)}</span><time class="teacher-lecture-date">${new Date(item.created_at).toLocaleDateString('ko-KR')}</time></div></div></div>`}).join('')}</div></section>`).join('');
+      fillTeacherPreviewLectures(data);
       return data;
+    }
+    function fillTeacherPreviewLectures(lectures=[]){
+      const select=document.getElementById('teacher-preview-lecture');if(!select)return;
+      const previous=select.value;const ready=(lectures||[]).filter(lecture=>lecture.status==='ready');
+      select.innerHTML=ready.length?'<option value="">분석 완료된 강의 선택</option>'+ready.map(lecture=>`<option value="${escapeHTML(lecture.id)}">${escapeHTML(lecture.folder_name||'기본 폴더')} · ${escapeHTML(lecture.title)}</option>`).join(''):'<option value="">분석 완료된 강의가 없습니다</option>';
+      if(ready.some(lecture=>lecture.id===previous))select.value=previous;
+      document.getElementById('teacher-preview-submit').disabled=!ready.length;
+    }
+    async function submitTeacherPreviewQuestion(){
+      const select=document.getElementById('teacher-preview-lecture');const text=document.getElementById('teacher-preview-text').value.trim();const file=document.getElementById('teacher-preview-file').files[0];
+      const state=document.getElementById('teacher-preview-state');const button=document.getElementById('teacher-preview-submit');
+      if(!select.value){state.textContent='분석이 완료된 본인 강의를 선택해 주세요.';return}
+      if(!text&&!file){state.textContent='질문 내용을 적거나 테스트 문제를 선택해 주세요.';return}
+      let mime=null;if(file){mime=inferredMime(file);if(!['image/jpeg','image/png','image/webp','application/pdf'].includes(mime)){state.textContent='JPG, PNG, WebP, PDF 파일만 올릴 수 있습니다.';return}if(file.size>10*1024*1024){state.textContent='문제 파일은 10MB 이하만 처리할 수 있습니다.';return}}
+      button.disabled=true;state.textContent='내 강의 분석 내용으로 답변을 준비하고 있습니다…';document.getElementById('teacher-preview-result').hidden=true;
+      let temporaryPath=null;
+      try{
+        const teacher=await currentUserForUpload('teacher');
+        if(file){const requestId=crypto.randomUUID();temporaryPath=`${teacher.id}/preview/${requestId}/${safeFilename(file.name)}`;const {error}=await authClient.storage.from('question-images').upload(temporaryPath,file,{contentType:mime,upsert:false});if(error)throw error}
+        const {data,error}=await authClient.functions.invoke('answer-student-question',{body:{mode:'teacher_preview',lectureId:select.value,questionText:text,imagePath:temporaryPath,mimeType:mime}});
+        if(error)throw new Error(data?.error||await functionErrorMessage(error,'답변 요청에 실패했습니다.'));
+        if(data?.error||typeof data?.answer!=='string'||!data.answer.trim())throw new Error(data?.error||'답변을 받지 못했습니다.');
+        const result=document.getElementById('teacher-preview-result');const content=document.getElementById('teacher-preview-answer');content.innerHTML=renderEvaluationMarkdown(data.answer);result.hidden=false;
+        if(window.MathJax?.typesetPromise)window.MathJax.typesetPromise([content]).catch(error=>console.warn('Answer math rendering failed:',error));
+        recordAppAnalytics('teacher_preview_answer_generated','source=lecture_profile');state.textContent='답변을 만들었습니다. 아래에서 강의 내용이 어떻게 반영됐는지 확인해 보세요.';result.scrollIntoView({behavior:'smooth',block:'start'});
+      }catch(error){state.textContent=`답변을 만들지 못했습니다: ${error?.message||'잠시 후 다시 시도해 주세요.'}`}
+      finally{
+        if(temporaryPath)await authClient.storage.from('question-images').remove([temporaryPath]).catch(()=>{});
+        button.disabled=false;
+      }
     }
     async function loadTeacherFolders(lectures=[]){
       const host=document.getElementById('teacher-folder-list');
@@ -1430,22 +1562,65 @@
       const readyLectures=lectures.filter(item=>item.status==='ready');
       select.innerHTML='<option value="">'+(readyLectures.length?'등록된 강의 선택':'분석 완료된 강의가 없습니다')+'</option>'+readyLectures.map(item=>`<option value="${escapeHTML(item.id)}">${escapeHTML(item.folder_name||'기본 폴더')} · ${escapeHTML(item.title)}</option>`).join('');
     }
+    async function functionErrorMessage(error,fallback){
+      try{
+        const response=error?.context;
+        if(response&&typeof response.clone==='function'){
+          const body=await response.clone().json();
+          if(typeof body?.error==='string'&&body.error.trim())return body.error;
+        }
+      }catch(_){}
+      return error?.message||fallback;
+    }
+    async function generateStudentAnswer(questionId){
+      const {data,error}=await authClient.functions.invoke('answer-student-question',{body:{questionId}});
+      if(error)throw new Error(data?.error||await functionErrorMessage(error,'답변 요청에 실패했습니다.'));
+      if(data?.error||typeof data?.answer!=='string'||!data.answer.trim())throw new Error(data?.error||'답변을 받지 못했습니다.');
+      return data.answer;
+    }
+    function displayStudentAnswer(answer){
+      const result=document.getElementById('student-answer-result');const content=document.getElementById('student-answer-content');
+      content.innerHTML=renderEvaluationMarkdown(answer);result.hidden=false;
+      if(window.MathJax?.typesetPromise)window.MathJax.typesetPromise([content]).catch(error=>console.warn('Answer math rendering failed:',error));
+      result.scrollIntoView({behavior:'smooth',block:'start'});
+    }
+    function lockStudentQuestionInputs(locked){document.querySelectorAll('#student-question-form select,#student-question-form textarea,#student-question-form input').forEach(input=>input.disabled=locked)}
+    async function retryStudentAnswer(state,button){
+      if(!retryStudentQuestionId)return;
+      button.disabled=true;button.textContent='답변 생성 중…';state.textContent='저장된 질문의 답변을 확인하고 있습니다…';
+      try{
+        const {data:stored,error:readError}=await authClient.from('student_questions').select('status,answer_text').eq('id',retryStudentQuestionId).maybeSingle();
+        if(readError)throw readError;
+        if(stored?.status==='answered'&&stored.answer_text){displayStudentAnswer(stored.answer_text);recordAppAnalytics('student_answer_generated','source=lecture_profile');retryStudentQuestionId=null;document.getElementById('student-question-form').reset();lockStudentQuestionInputs(false);state.textContent='해설을 만들었습니다.';button.textContent='질문하고 해설 받기';return}
+        if(stored?.status==='processing')throw new Error('답변 생성이 아직 진행 중입니다. 잠시 기다린 뒤 다시 확인해 주세요.');
+        const answer=await generateStudentAnswer(retryStudentQuestionId);
+        displayStudentAnswer(answer);recordAppAnalytics('student_answer_generated','source=lecture_profile');retryStudentQuestionId=null;document.getElementById('student-question-form').reset();lockStudentQuestionInputs(false);state.textContent='해설을 만들었습니다.';button.textContent='질문하고 해설 받기';
+      }catch(error){state.textContent=`질문은 저장됐지만 해설을 받지 못했습니다: ${error?.message||'잠시 후 다시 요청해 주세요.'}`;button.textContent='답변 다시 요청'}
+      finally{button.disabled=false}
+    }
     async function submitStudentQuestion(event){
       event.preventDefault();const text=document.getElementById('student-question-text').value.trim();const file=document.getElementById('student-question-file').files[0];
       const state=document.getElementById('student-question-state');const button=document.getElementById('student-question-submit');
+      if(retryStudentQuestionId){await retryStudentAnswer(state,button);return}
       if(!text&&!file){state.textContent='질문 내용을 적거나 문제 사진을 선택해 주세요.';return}
+      const lectureSelect=document.getElementById('student-question-lecture');const lectureId=lectureSelect.value;const lectureTitle=lectureSelect.selectedOptions[0]?.textContent||'';
+      if(!lectureId){state.textContent='질문할 강의를 선택해 주세요.';return}
       let mime=null;if(file){mime=inferredMime(file);if(!['image/jpeg','image/png','image/webp','application/pdf'].includes(mime)){state.textContent='JPG, PNG, WebP, PDF 파일만 올릴 수 있습니다.';return}if(file.size>10*1024*1024){state.textContent='문제 파일은 10MB 이하만 올릴 수 있습니다.';return}}
-      button.disabled=true;state.textContent='질문을 저장하고 있습니다…';let path=null;
+      document.getElementById('student-answer-result').hidden=true;
+      button.disabled=true;state.textContent='질문을 저장하고 해설을 준비하고 있습니다…';let path=null;let rowSaved=false;
       try{
         const user=await currentUserForUpload('student');const id=crypto.randomUUID();
         if(file){path=`${user.id}/${id}/${safeFilename(file.name)}`;await uploadResumable('question-images',path,file,mime,percent=>{state.textContent=`문제 파일 업로드 중… ${percent}%`})}
-        const lectureSelect=document.getElementById('student-question-lecture');const lectureId=lectureSelect.value;const lectureTitle=lectureSelect.selectedOptions[0]?.textContent||'';
-        if(!lectureId){if(path)await authClient.storage.from('question-images').remove([path]);throw new Error('질문할 강의를 선택해 주세요.')}
         const {error}=await authClient.from('student_questions').insert({id,student_id:user.id,lecture_id,lecture_title_snapshot:lectureTitle,question_text:text,image_path:path,original_filename:file?.name||null,mime_type:mime,size_bytes:file?.size||null,status:'submitted'});
-        if(error){if(path)await authClient.storage.from('question-images').remove([path]);throw error}
-        state.textContent='질문이 비공개로 저장됐습니다. 현재 자동 해설 연결은 준비 중입니다.';document.getElementById('student-question-lecture').value='';document.getElementById('student-question-text').value='';document.getElementById('student-question-file').value='';
-      }catch(error){state.textContent=`질문 저장에 실패했습니다: ${error?.message||'잠시 후 다시 시도해 주세요.'}`}
-      finally{button.disabled=false}
+        if(error)throw error;
+        rowSaved=true;retryStudentQuestionId=id;lockStudentQuestionInputs(true);state.textContent='강의 내용을 바탕으로 해설을 생성하고 있습니다…';button.textContent='해설 생성 중…';
+        const answer=await generateStudentAnswer(id);
+        displayStudentAnswer(answer);recordAppAnalytics('student_answer_generated','source=lecture_profile');retryStudentQuestionId=null;document.getElementById('student-question-form').reset();lockStudentQuestionInputs(false);state.textContent='해설을 만들었습니다.';button.textContent='질문하고 해설 받기';
+      }catch(error){
+        if(!rowSaved&&path)await authClient.storage.from('question-images').remove([path]).catch(()=>{});
+        if(rowSaved){state.textContent=`질문은 저장됐지만 해설을 받지 못했습니다: ${error?.message||'잠시 후 답변을 다시 요청해 주세요.'}`;button.textContent='답변 다시 요청'}
+        else state.textContent=`질문 저장에 실패했습니다: ${error?.message||'잠시 후 다시 시도해 주세요.'}`;
+      }finally{button.disabled=false}
     }
     function setQuestionMode(mode,button){if(mode==='teacher'){go('teacher-profile-coming-soon');return}document.querySelectorAll('.mode-switch button').forEach(item=>item.classList.remove('active'));button.classList.add('active')}
     initializeRoute();

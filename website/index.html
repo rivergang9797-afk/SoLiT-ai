@@ -50,6 +50,13 @@
     label { display:block; font-size:14px; font-weight:700; margin-bottom:8px; }
     label span { font-weight:400; color:#61716b; }
     input,textarea { width:100%; border:1px solid #b8c7ba; background:#fff; color:var(--ink); border-radius:6px; padding:12px 14px; margin-bottom:20px; font-size:16px; }
+    .signup-intent-fields { margin:0 0 20px; padding:16px; border:1px solid #b8c7ba; border-radius:7px; background:#f7f8f3; }
+    .signup-intent-fields legend { padding:0 5px; font-size:14px; font-weight:700; }
+    .signup-intent-fields label { margin:10px 0 6px; }
+    .signup-intent-fields select { width:100%; margin:0 0 8px; padding:10px 12px; border:1px solid #b8c7ba; border-radius:6px; background:#fff; color:var(--ink); }
+    .signup-intent-fields .signup-request-label { display:flex; align-items:flex-start; gap:9px; margin-top:12px; }
+    .signup-request-label input { width:auto; margin:4px 0 0; }
+    .signup-intent-fields small { display:block; color:#61716b; font-size:12px; }
     textarea { resize:vertical; min-height:110px; }
     form .button { width:100%; }
     button:disabled { opacity:.6; cursor:wait; }
@@ -380,9 +387,26 @@
           <input id="submit-email" name="email" type="email" autocomplete="email" placeholder="teacher@academy.com" required maxlength="254">
           <label for="submit-advice">SoLiT에 바라는 점 <span>(선택)</span></label>
           <textarea id="submit-advice" name="advice" placeholder="필요한 기능을 남겨주세요." maxlength="1000"></textarea>
+          <fieldset class="signup-intent-fields">
+            <legend>강의 분석 체험에 관심이 있으신가요? <span>(선택)</span></legend>
+            <label for="signup-role">현재 역할</label>
+            <select id="signup-role" name="role">
+              <option value="">선택 안 함</option>
+              <option value="teacher">강사·학원 운영자</option>
+              <option value="other">학생·기타</option>
+            </select>
+            <label for="signup-video">직접 촬영·보유한 강의 영상</label>
+            <select id="signup-video" name="video">
+              <option value="">선택 안 함</option>
+              <option value="yes">있음</option>
+              <option value="no">없음</option>
+            </select>
+            <label class="signup-request-label"><input id="signup-analysis-interest" type="checkbox"> 내 강의 영상 분석 체험 소식을 받고 싶습니다</label>
+            <small>실제 분석 신청은 강사 화면에서 로그인한 뒤 강의 영상을 업로드할 때 접수됩니다.</small>
+          </fieldset>
           <button class="button" id="submit" type="submit">출시 알림 신청하기</button>
           <p id="form-status" role="status" aria-live="polite"></p>
-          <p class="privacy">입력한 이메일은 출시 안내에, 의견은 서비스 기획에 활용됩니다. 방문 시 쿠키 식별자·IP·유입·기기 정보와 페이지 스크롤·주요 영역 도달 기록이 수집됩니다.</p>
+          <p class="privacy">이메일은 출시 안내에 사용됩니다. 방문 시 쿠키 식별자·IP·유입·기기 정보와 페이지 이용 및 체험 진행 기록을 수집하며, 선택한 역할·영상 보유 여부, 분석 체험 관심, 가입 제출·이메일 확인 여부도 이메일 주소 없이 기록합니다.</p>
         </form>
       </div>
     </section>
@@ -400,6 +424,22 @@
   <script>
     // 본인의 Google Apps Script 웹 앱 배포 주소를 넣으세요.
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyJRy8HQpkbYyDvud86WeiUWIZhhWlv1N1GCdfcn1IkIzzP0Un1pj28XK42FYmsJWLVhw/exec";
+    const INTERNAL_VISITOR_KEY = 'solit_internal_visitor';
+    const ATTRIBUTION_KEY = 'solit_campaign_attribution';
+    const internalParam = new URLSearchParams(window.location.search).get('internal');
+    let IS_INTERNAL_VISITOR = internalParam === '1';
+    try {
+      if (internalParam === '1') localStorage.setItem(INTERNAL_VISITOR_KEY, '1');
+      else if (internalParam === '0') localStorage.removeItem(INTERNAL_VISITOR_KEY);
+      IS_INTERNAL_VISITOR = localStorage.getItem(INTERNAL_VISITOR_KEY) === '1';
+    } catch (_) {
+      // 저장소가 차단돼도 ?internal=1로 연 현재 페이지에서는 기록을 제외합니다.
+    }
+    if (internalParam !== null) {
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete('internal');
+      window.history.replaceState(window.history.state, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+    }
 
     function getCookieValue(name) {
       const item = document.cookie.split('; ').find(row => row.startsWith(name + '='));
@@ -418,6 +458,39 @@
       const date = new Date();
       const pad = value => String(value).padStart(2, '0');
       return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+    }
+
+    function currentAttribution() {
+      const params = new URLSearchParams(location.search);
+      const keys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
+      const current = Object.fromEntries(keys.filter(key => params.has(key)).map(key => [key, params.get(key) || '']));
+      try {
+        if (Object.keys(current).length) {
+          const saved = { ...current, _savedAt: Date.now() };
+          localStorage.setItem(ATTRIBUTION_KEY, JSON.stringify(saved));
+          sessionStorage.setItem(ATTRIBUTION_KEY, JSON.stringify(current));
+          return current;
+        }
+        const saved = JSON.parse(localStorage.getItem(ATTRIBUTION_KEY) || '{}');
+        if (saved._savedAt && Date.now() - saved._savedAt < 30 * 86400000) return Object.fromEntries(keys.filter(key => saved[key]).map(key => [key, saved[key]]));
+        if (saved._savedAt) localStorage.removeItem(ATTRIBUTION_KEY);
+        return JSON.parse(sessionStorage.getItem(ATTRIBUTION_KEY) || '{}');
+      } catch (_) { return current; }
+    }
+    function attributionLabel() {
+      return Object.entries(currentAttribution()).map(([key, value]) => `${key}=${value}`).join('; ');
+    }
+    function recordAnalyticsEvent(eventName, section = '') {
+      if (IS_INTERNAL_VISITOR || !SCRIPT_URL || !window.jQuery) return;
+      const sessionId = (() => {
+        try {
+          let id = sessionStorage.getItem('solit_analytics_session');
+          if (!id) { id = crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`; sessionStorage.setItem('solit_analytics_session', id); }
+          return id;
+        } catch (_) { return `${Date.now()}-${Math.random()}`; }
+      })();
+      const payload = { id: getUVfromCookie(), session_id: sessionId, event: eventName, scroll_depth: '', section, landingUrl: location.href, utm: attributionLabel(), time_stamp: getTimeStamp() };
+      $.ajax({ url: SCRIPT_URL, dataType: 'jsonp', timeout: 10000, data: { action: 'insert', table: 'scroll_events', data: JSON.stringify(payload) }, error: () => console.warn('분석 이벤트 기록 응답을 확인하지 못했습니다:', eventName) });
     }
 
     async function getIP() {
@@ -449,13 +522,12 @@
 
     // JSONP 방문 기록: 서버가 callback 응답을 지원해야 합니다.
     async function recordVisit() {
-      if (!SCRIPT_URL || !window.jQuery) return;
+      if (IS_INTERNAL_VISITOR || !SCRIPT_URL || !window.jQuery) return;
       const id = getUVfromCookie();
       const landingUrl = window.location.href;
       const referer = document.referrer;
       const time_stamp = getTimeStamp();
-      const params = new URLSearchParams(location.search);
-      const utm = params.get('utm') || params.get('utm_source') || '';
+      const utm = attributionLabel();
       const device = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ? 'mobile' : 'desktop';
       const ip = await getIP();
       $.ajax({
@@ -473,6 +545,10 @@
       const emailInput = document.getElementById('submit-email');
       emailInput.value = emailInput.value.trim();
       if (!this.reportValidity()) return;
+      if (IS_INTERNAL_VISITOR) {
+        status.textContent = '내부 테스트 모드입니다. 이메일 신청 정보는 저장되지 않았습니다.';
+        return;
+      }
       if (!SCRIPT_URL) {
         status.textContent = '지금은 신청을 받을 수 없습니다. 잠시 후 다시 시도해 주세요.';
         return;
@@ -481,6 +557,9 @@
         status.textContent = '페이지를 새로고침한 뒤 다시 시도해 주세요.';
         return;
       }
+      const analysisInterest = document.getElementById('signup-analysis-interest').checked;
+      const role = document.getElementById('signup-role').value;
+      const hasVideo = document.getElementById('signup-video').value;
       const button = document.getElementById('submit');
       const loading = document.getElementById('loading');
       button.disabled = true;
@@ -506,6 +585,8 @@
         if (!result || typeof result !== 'object' || result.error || result.success === false || result.status === 'error') {
           throw new Error('서버 응답 확인 필요');
         }
+        recordAnalyticsEvent('lead_signup', `role=${role || 'not_selected'};video=${hasVideo || 'not_selected'}`);
+        if (analysisInterest) recordAnalyticsEvent('lecture_analysis_interest', `role=${role || 'not_selected'};video=${hasVideo || 'not_selected'}`);
         document.getElementById('popup').showModal();
         this.reset();
       } catch (error) {
@@ -521,13 +602,12 @@
 
     // 페이지 스크롤과 주요 제목 노출만 기록합니다. 챗봇 내부 스크롤은 제외합니다.
     function initPageAnalytics() {
-      if (!SCRIPT_URL || !window.jQuery) return;
+      if (IS_INTERNAL_VISITOR || !SCRIPT_URL || !window.jQuery) return;
       const visitorId = getUVfromCookie();
       const sessionId = window.crypto && typeof window.crypto.randomUUID === 'function'
         ? window.crypto.randomUUID()
         : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
-      const urlParams = new URLSearchParams(location.search);
-      const utm = urlParams.get('utm') || urlParams.get('utm_source') || '';
+      const utm = attributionLabel();
       const recorded = new Set();
       let requestQueue = Promise.resolve();
       let framePending = false;

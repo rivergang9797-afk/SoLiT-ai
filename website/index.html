@@ -30,9 +30,11 @@
     .muted { color:#61716b; }
     .button { display:inline-block; background:var(--green); color:white; border:0; border-radius:6px; padding:13px 23px; font-weight:700; cursor:pointer; }
     .hero .button { margin-top:20px; }
-    .hero-actions { display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:40px; }
+    .hero-actions { display:flex;flex-direction:column;align-items:flex-start;gap:14px;margin-top:40px; }
     .hero-actions .button { margin:0!important; }
-    .hero-actions .experience-button { border:2px solid #fff;border-radius:999px;box-shadow:0 0 0 2px #91b7a0,0 0 12px 3px #28634e45;animation:home-demo-glow 1.7s ease-in-out infinite; }
+    .hero-primary-actions { display:flex;align-items:center;flex-wrap:wrap;gap:12px; }
+    .hero-primary-actions .button { display:inline-flex;align-items:center;justify-content:center;min-height:58px;padding:13px 23px;border:2px solid #fff;border-radius:999px;background:var(--green);color:#fff;box-shadow:0 0 0 2px #91b7a0,0 0 12px 3px #28634e45;animation:home-demo-glow 1.7s ease-in-out infinite; }
+    .release-link { margin-left:4px;color:#61716b;font-size:14px;text-decoration:underline;text-underline-offset:3px; }
     .note { background:var(--white); border:1px solid var(--line); border-radius:8px; padding:30px; box-shadow:0 10px 24px #292b2208; }
     .note-top { display:flex; justify-content:space-between; gap:12px; border-bottom:1px solid var(--line); padding-bottom:14px; font-size:12px; }
     .question { background:#f1f3ed; padding:16px; border-radius:6px; margin:24px 0; }
@@ -110,8 +112,24 @@
     .flow-list li:not(:last-child)::after { content:'→'; position:absolute; right:-18px; top:35px; color:#61716b; }
     .flow-list span { display:block; color:var(--green); font-size:11px; }
     .flow-list strong { display:block; font-size:14px; margin-top:5px; }
+    .pricing-section { padding:8px 0 48px; }
+    .pricing-card { padding:28px; border:1px solid #aebcae; border-radius:12px; background:#f7f6ef; }
+    .pricing-card h2 { margin:8px 0 10px; }
+    .pricing-note { color:#61716b; margin:0 0 22px; }
+    .pricing-options { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    .pricing-option { padding:20px; border:1px solid var(--line); border-radius:8px; background:var(--white); }
+    .pricing-option span { display:block; color:#61716b; font-size:14px; }
+    .pricing-option strong { display:block; margin-top:5px; color:var(--green); font-size:clamp(22px,3vw,30px); }
+    .pricing-action { display:flex; align-items:center; flex-wrap:wrap; gap:14px; margin-top:22px; }
+    .pricing-action small { color:#61716b; }
+    .pricing-interest { scroll-margin-top:24px; }
+    .pricing-dialog-actions { display:grid; gap:10px; margin-top:22px; }
+    .pricing-dialog-actions .button { width:100%; text-align:center; }
+    .pricing-dialog-actions .button-secondary { background:#eae7de; color:var(--green); border:1px solid var(--line); }
     @media(max-width:720px) {
       .flow-list { grid-template-columns:1fr 1fr; }
+      .pricing-options { grid-template-columns:1fr; }
+      .pricing-card { padding:22px; }
       .flow-list li::after { display:none; }
       .chat-preview { padding:14px; height:580px; }
       .chat-student { width:90%; margin-left:auto; padding:10px; }
@@ -202,7 +220,7 @@
     .try-card a { color:var(--green); font-weight:700; text-decoration:underline; text-underline-offset:4px; }
     .try-card:first-child a { display:inline-flex; align-items:center; padding:9px 15px; border:2px solid #fff; border-radius:999px; background:var(--green); color:#fff; text-decoration:none; box-shadow:0 0 0 1px #91b7a0,0 0 10px 2px #28634e35; animation:home-demo-glow 1.7s ease-in-out infinite; }
     @keyframes home-demo-glow { 0%,100% { box-shadow:0 0 0 2px #91b7a0,0 0 10px 2px #28634e3a; } 50% { box-shadow:0 0 0 3px #6e9a7c,0 0 20px 7px #28634e68; } }
-    @media(prefers-reduced-motion:reduce) { .site-nav .nav-link.app-entry.demo-entry,.try-card:first-child a,.hero-actions .experience-button { animation:none; box-shadow:0 0 0 2px #91b7a0; } }
+    @media(prefers-reduced-motion:reduce) { .site-nav .nav-link.app-entry.demo-entry,.try-card:first-child a,.hero-primary-actions .button { animation:none; box-shadow:0 0 0 2px #91b7a0; } }
     @media(max-width:720px) { header nav { flex-wrap:wrap; gap:8px; padding-top:10px; padding-bottom:10px; } .site-nav { width:100%; gap:8px; justify-content:space-between; } .site-nav .nav-link { font-size:11px; } .site-nav .nav-link.app-entry { padding:5px 7px; } .try-grid { grid-template-columns:1fr; } .try-service { padding:36px 0; } }
 
     .chat-preview { height:clamp(540px,calc(100svh - 100px),760px); }
@@ -278,7 +296,13 @@
         <p class="hero-empathy">모든 문제를 직접 설명해 줄 순 없으니까.</p>
         <p class="muted">강의에서 다룬 개념과 풀이 전략을 바탕으로 수강생의 질문에 답하여,<br>배운 내용을 스스로 문제에 적용할 수 있도록 돕는 강의 기반 AI 튜터입니다.</p>
         <p class="muted">선생님은 강의에 집중하실 수 있도록, SoLiT가 수업 이후의 학습을 돕겠습니다.</p>
-        <div class="hero-actions"><a class="button" href="#signup">출시되면 알려주세요</a><a class="button experience-button" href="app.html#demo">체험해보기 →</a></div>
+        <div class="hero-actions">
+          <div class="hero-primary-actions">
+            <a class="button experience-button" href="app.html#demo">체험해보기 →</a>
+            <a class="button teacher-video-button" href="app.html?intent=teacher-signup#teacher-login">내 영상으로 테스트하기 →</a>
+          </div>
+          <a class="release-link" href="#signup">출시 알림 받기</a>
+        </div>
         <p class="launch-note">출시 준비 중<br>고등·수능 수학부터 시작합니다.</p>
         <a class="benefits-link" href="#benefits">학생과 학원에 어떤 도움이 되나요? ↓</a>
       </div>
@@ -326,25 +350,28 @@
       </div>
       <section class="cost-calculator" id="cost-calculator" hidden aria-labelledby="cost-title">
         <div class="cost-heading">
-          <div><p class="eyebrow">월 구독료 가정 · 학생 1명당 5,900원 / 월 20문항 포함</p><h3 id="cost-title">학원의 예상 비용 절감을 확인해보세요</h3></div>
+          <div><p class="eyebrow">검토 중인 요금 가설 · 학생당 월 8,000원(월 20문항) + 강의 등록 1건당 3,000원</p><h3 id="cost-title">학원의 예상 비용 절감을 확인해보세요</h3></div>
           <button class="cost-close" type="button" aria-label="계산기 닫기">닫기 ×</button>
         </div>
         <p class="cost-intro">학원 상황에 맞게 학생 수와 조교의 응답 조건을 조절해보세요.</p>
         <div class="cost-controls">
           <label for="cost-students">등록 학생 수 <output id="cost-students-value">50명</output><input id="cost-students" type="range" min="1" max="500" step="1" value="50"></label>
           <label for="cost-questions">학생 1명당 월 질문 수 <output id="cost-questions-value">20개</output><input id="cost-questions" type="range" min="1" max="20" step="1" value="20"></label>
+          <label for="cost-lectures">등록할 강의 수 <output id="cost-lectures-value">10개</output><input id="cost-lectures" type="range" min="0" max="100" step="1" value="10"></label>
           <label for="cost-wage">조교 시급 <output id="cost-wage-value">15,000원</output><input id="cost-wage" type="range" min="10000" max="30000" step="500" value="15000"></label>
           <label for="cost-minutes">질문당 처리 시간 <output id="cost-minutes-value">7분</output><input id="cost-minutes" type="range" min="1" max="30" step="1" value="7"></label>
           <label for="cost-utilization">조교 질의응답 업무 집중률 <output id="cost-utilization-value">70%</output><small class="cost-control-note">유급 근무시간 중 휴식·비업무 시간을 제외하고, 실제로 질문을 확인하고 답변하는 시간의 비율</small><input id="cost-utilization" type="range" min="20" max="100" step="5" value="70"></label>
           <label for="cost-replacement">전체 질의응답 중 SoLiT 이용 비율 <output id="cost-replacement-value">60%</output><input id="cost-replacement" type="range" min="0" max="100" step="5" value="60"></label>
         </div>
         <div class="cost-results" aria-live="polite">
-          <div class="cost-result"><span>월 SoLiT 구독료</span><strong id="cost-subscription-result">295,000원</strong></div>
+          <div class="cost-result"><span>월 SoLiT 구독료</span><strong id="cost-subscription-result">400,000원</strong></div>
+          <div class="cost-result"><span>강의 등록비 (1회)</span><strong id="cost-lecture-fee-result">30,000원</strong></div>
           <div class="cost-result"><span>예상 질의응답 인건비 절감액</span><strong id="cost-replaced-result">1,500,000원</strong></div>
-          <div class="cost-result cost-result-primary"><span>월 예상 순절감액</span><strong id="cost-net-result">1,205,000원</strong></div>
+          <div class="cost-result"><span>월 예상 순절감액 (반복)</span><strong id="cost-net-result">1,100,000원</strong></div>
+          <div class="cost-result cost-result-primary"><span>첫 달 예상 순절감액</span><strong id="cost-first-month-result">1,070,000원</strong></div>
         </div>
         <p class="cost-assumptions">계산 기준: 조교 인건비는 시급 × 질문당 처리 시간 ÷ 질의응답 업무 집중률로 추정합니다. SoLiT 이용 비율 60%는 설명을 위한 가정이며 실측치가 아닙니다. 절감액은 SoLiT으로 답변한 질문만큼 기존 조교의 응답이 줄어든다고 가정한 추정치입니다. 대기시간, 주휴수당, 사업주 부담 보험료 등은 제외했습니다.</p>
-        <p class="cost-api-note">월 구독료와 포함 질문 수는 검토 중인 가격 가설입니다. 실제 이용료와 질문 한도는 서비스 출시 전 확정됩니다.</p>
+        <p class="cost-api-note">학생 1명당 월 20문항 포함을 가정했습니다. 초과 질문의 포인트 충전 가격은 계산에 포함하지 않았습니다. 계산 결과는 검토 중인 가격 가설에 따른 추정치입니다.</p>
       </section>
       </div>
     </section>
@@ -363,13 +390,28 @@
     </section>
 
     <section class="service-flow wrap" aria-labelledby="flow-title">
-      <h2 id="flow-title">강의에서 배운 내용을, 수업 이후에도 이어서.</h2>
+      <h2 id="flow-title">강의 등록부터 학생 질문 답변까지</h2>
       <ol class="flow-list">
         <li><span class="flow-number">01</span><span class="flow-role">강사·학원</span><strong>강의 영상 등록</strong></li>
         <li><span class="flow-number">02</span><span class="flow-role">SoLiT</span><strong>강의에서 다룬 개념과 풀이 전략을 정리해 강의별 AI 튜터를 준비</strong></li>
         <li><span class="flow-number">03</span><span class="flow-role">수강생</span><strong>문항 질문</strong></li>
         <li><span class="flow-number">04</span><span class="flow-role">SoLiT</span><strong>강의 내용에 기반한 단계별 해설</strong></li>
       </ol>
+    </section>
+
+    <section class="pricing-section wrap" aria-labelledby="pricing-title">
+      <div class="pricing-card">
+        <p class="eyebrow">PRICING HYPOTHESIS · 테스트 중</p>
+        <h2 id="pricing-title">강의와 수강생 규모에 맞춘 요금안을 검토하고 있습니다.</h2>
+        <p class="pricing-note">아래는 실제 결제가 아닌 가격 가설입니다. 학생 1명당 월 20문항을 포함하고, 초과 질문은 포인트 충전 방식으로 검토 중입니다. 이 요금으로 출시했을 때 이용을 검토하실지 알려주세요.</p>
+        <div class="pricing-options">
+          <div class="pricing-option"><span>강의 등록비</span><strong>강의 1건당 3,000원 · 1회</strong></div>
+          <div class="pricing-option"><span>수강생 이용료 · 월 20문항 포함</span><strong>학생 1명당 월 8,000원</strong></div>
+        </div>
+        <div class="pricing-action">
+          <button class="button" id="pricing-start-button" type="button">이 요금제로 시작하기</button>
+        </div>
+      </div>
     </section>
 
 
@@ -388,7 +430,7 @@
           <label for="submit-advice">SoLiT에 바라는 점 <span>(선택)</span></label>
           <textarea id="submit-advice" name="advice" placeholder="필요한 기능을 남겨주세요." maxlength="1000"></textarea>
           <fieldset class="signup-intent-fields">
-            <legend>강의 분석 체험에 관심이 있으신가요? <span>(선택)</span></legend>
+            <legend>체험·요금안 관심 <span>(선택)</span></legend>
             <label for="signup-role">현재 역할</label>
             <select id="signup-role" name="role">
               <option value="">선택 안 함</option>
@@ -402,15 +444,27 @@
               <option value="no">없음</option>
             </select>
             <label class="signup-request-label"><input id="signup-analysis-interest" type="checkbox"> 내 강의 영상 분석 체험 소식을 받고 싶습니다</label>
+            <label class="signup-request-label pricing-interest"><input id="signup-pricing-interest" type="checkbox"> 학생당 월 8,000원(월 20문항 포함) · 강의 등록 1건당 3,000원 요금안에 관심이 있습니다</label>
             <small>실제 분석 신청은 강사 화면에서 로그인한 뒤 강의 영상을 업로드할 때 접수됩니다.</small>
           </fieldset>
           <button class="button" id="submit" type="submit">출시 알림 신청하기</button>
           <p id="form-status" role="status" aria-live="polite"></p>
-          <p class="privacy">이메일은 출시 안내에 사용됩니다. 방문 시 쿠키 식별자·IP·유입·기기 정보와 페이지 이용 및 체험 진행 기록을 수집하며, 선택한 역할·영상 보유 여부, 분석 체험 관심, 가입 제출·이메일 확인 여부도 이메일 주소 없이 기록합니다.</p>
+          <p class="privacy">이메일은 출시 안내에 사용됩니다. 방문 시 쿠키 식별자·IP·유입·기기 정보와 페이지 이용 및 체험 진행 기록을 수집하며, 선택한 역할·영상 보유 여부, 분석 체험 및 요금안 관심, 가입 제출·이메일 확인 여부도 이메일 주소 없이 기록합니다.</p>
         </form>
       </div>
     </section>
   </main>
+
+  <dialog id="pricing-dialog" aria-labelledby="pricing-dialog-title">
+    <h2 id="pricing-dialog-title">현재는 무료 체험 기간입니다.</h2>
+    <p>결제 기능은 아직 준비 중이라 지금은 결제되지 않습니다.</p>
+    <p>체험 기간에는 <strong>강의 최대 3개, 수강생 최대 1명</strong>까지 등록할 수 있고, <strong>강사 테스트 질문과 학생 질문은 강의별 각 3회</strong> 무료로 이용할 수 있습니다.</p>
+    <div class="pricing-dialog-actions">
+      <a class="button" href="app.html#demo">무료 체험 화면 보기</a>
+      <a class="button button-secondary" id="pricing-dialog-interest" href="#signup">이 요금안에 관심 등록하기</a>
+    </div>
+    <form method="dialog"><button class="cost-close" type="submit" aria-label="안내 닫기">닫기</button></form>
+  </dialog>
 
   <footer class="wrap footer-row"><span>© SoLiT · 솔리트</span><span>강의의 이해에서, 학생의 풀이까지.</span></footer>
 
@@ -539,6 +593,20 @@
       });
     }
 
+    const pricingDialog = document.getElementById('pricing-dialog');
+    document.querySelector('.release-link').addEventListener('click', () => {
+      recordAnalyticsEvent('release_alert_click', 'signup');
+    });
+    document.getElementById('pricing-start-button').addEventListener('click', () => {
+      recordAnalyticsEvent('pricing_fake_door_click', 'student_8000_month;20_questions;lecture_3000_one_time');
+      pricingDialog.showModal();
+    });
+    document.getElementById('pricing-dialog-interest').addEventListener('click', () => {
+      document.getElementById('signup-pricing-interest').checked = true;
+      recordAnalyticsEvent('pricing_interest_intent_click', 'student_8000_month;20_questions;lecture_3000_one_time');
+      pricingDialog.close();
+    });
+
     document.getElementById('signup-form').addEventListener('submit', async function (event) {
       event.preventDefault();
       const status = document.getElementById('form-status');
@@ -558,6 +626,7 @@
         return;
       }
       const analysisInterest = document.getElementById('signup-analysis-interest').checked;
+      const pricingInterest = document.getElementById('signup-pricing-interest').checked;
       const role = document.getElementById('signup-role').value;
       const hasVideo = document.getElementById('signup-video').value;
       const button = document.getElementById('submit');
@@ -567,7 +636,7 @@
       this.setAttribute('aria-busy', 'true');
       status.textContent = '';
       try {
-        const finalData = { id: getUVfromCookie(), email: emailInput.value, advice: document.getElementById('submit-advice').value.trim() };
+        const finalData = { id: getUVfromCookie(), email: emailInput.value, advice: document.getElementById('submit-advice').value.trim(), pricing_interest: pricingInterest };
         // 서버의 callback(JSON) 응답을 JSONP로 받습니다.
         // 이미 저장됐을 가능성이 있으므로 실패 시 자동 재전송하지 않습니다.
         const result = await new Promise((resolve, reject) => {
@@ -587,6 +656,7 @@
         }
         recordAnalyticsEvent('lead_signup', `role=${role || 'not_selected'};video=${hasVideo || 'not_selected'}`);
         if (analysisInterest) recordAnalyticsEvent('lecture_analysis_interest', `role=${role || 'not_selected'};video=${hasVideo || 'not_selected'}`);
+        if (pricingInterest) recordAnalyticsEvent('pricing_interest_signup', 'student_8000_month;20_questions;lecture_3000_one_time');
         document.getElementById('popup').showModal();
         this.reset();
       } catch (error) {
@@ -855,31 +925,37 @@
       const toggle = document.querySelector('.cost-toggle');
       const close = document.querySelector('.cost-close');
       if (!panel || !toggle || !close) return;
-      const ids = ['students','questions','wage','minutes','utilization','replacement'];
+      const ids = ['students','questions','lectures','wage','minutes','utilization','replacement'];
       const fields = Object.fromEntries(ids.map(id => [id, document.getElementById('cost-' + id)]));
       const number = new Intl.NumberFormat('ko-KR');
       const won = value => number.format(Math.round(value)) + '원';
       function update() {
         const students = Number(fields.students.value);
         const questionsPerStudent = Number(fields.questions.value);
+        const lectures = Number(fields.lectures.value);
         const wage = Number(fields.wage.value);
         const minutes = Number(fields.minutes.value);
         const utilization = Number(fields.utilization.value) / 100;
         const replacement = Number(fields.replacement.value) / 100;
         const monthlyQuestions = students * questionsPerStudent;
         const laborPerQuestion = wage * (minutes / 60) / utilization;
-        const monthlySubscription = students * 5900;
+        const monthlySubscription = students * 8000;
+        const lectureFee = lectures * 3000;
         const replacedLabor = monthlyQuestions * replacement * laborPerQuestion;
         const netSaving = replacedLabor - monthlySubscription;
+        const firstMonthSaving = netSaving - lectureFee;
         document.getElementById('cost-students-value').textContent = number.format(students) + '명';
         document.getElementById('cost-questions-value').textContent = questionsPerStudent + '개';
+        document.getElementById('cost-lectures-value').textContent = number.format(lectures) + '개';
         document.getElementById('cost-wage-value').textContent = number.format(wage) + '원';
         document.getElementById('cost-minutes-value').textContent = minutes + '분';
         document.getElementById('cost-utilization-value').textContent = Math.round(utilization * 100) + '%';
         document.getElementById('cost-replacement-value').textContent = Math.round(replacement * 100) + '%';
         document.getElementById('cost-subscription-result').textContent = won(monthlySubscription);
+        document.getElementById('cost-lecture-fee-result').textContent = won(lectureFee);
         document.getElementById('cost-replaced-result').textContent = won(replacedLabor);
         document.getElementById('cost-net-result').textContent = (netSaving >= 0 ? '' : '추가 비용 ') + won(Math.abs(netSaving));
+        document.getElementById('cost-first-month-result').textContent = (firstMonthSaving >= 0 ? '' : '추가 비용 ') + won(Math.abs(firstMonthSaving));
       }
       function setOpen(open) {
         panel.hidden = !open;

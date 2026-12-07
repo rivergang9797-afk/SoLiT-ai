@@ -757,6 +757,20 @@
       $.ajax({url:ANALYTICS_SCRIPT_URL,dataType:'jsonp',timeout:10000,data:{action:'insert',table:'visitors',data:JSON.stringify(data)},error:()=>console.warn('체험 화면 방문 기록 응답을 확인하지 못했습니다.')});
     }
     recordAppVisit();
+    function initAppScrollAnalytics(){
+      const recorded=new Map();let framePending=false;
+      function measure(){
+        framePending=false;
+        const active=document.querySelector('.page.active');if(!active)return;
+        const range=document.documentElement.scrollHeight-window.innerHeight;
+        const depth=range<=0?0:Math.min(100,Math.floor(Math.max(0,window.scrollY)/range*100));
+        const seen=recorded.get(active.id)||new Set();
+        [25,50,75,100].forEach(milestone=>{if(depth>=milestone&&!seen.has(milestone)){seen.add(milestone);recordAppAnalytics('scroll_depth',`page=${active.id};percent=${milestone}`)}});
+        recorded.set(active.id,seen);
+      }
+      window.addEventListener('scroll',()=>{if(!framePending){framePending=true;requestAnimationFrame(measure)}},{passive:true});
+    }
+    initAppScrollAnalytics();
     function markDemoProblemProgress(problemId,kind){
       if(!['002','007'].includes(problemId))return;
       if(kind==='solit')solitFinalProblems.add(problemId);
@@ -773,6 +787,7 @@
       if(current&&current.id!==id)previousPage=current.id;
       document.querySelectorAll('.page').forEach(page=>page.classList.toggle('active',page.id===id));
       setHeaderAuthState(headerLoggedIn);
+      recordAppAnalytics('page_view',`page=${id}`);
       if(id==='demo'&&!demoCourseSelected&&!document.getElementById('demo-teacher-screen').hidden)setDemoAttention(['#demo-next-student','#demo-next-student-top']);else setDemoAttention([]);
       history.replaceState(null,'',`${location.pathname}${location.search}#page-${id}`);
       window.scrollTo({top:0,left:0,behavior:'instant'});
@@ -1166,7 +1181,7 @@
         history.replaceState(null,'',`${location.pathname}?auth=confirmed&role=${confirmedRole}#auth-confirmed`);
         return;
       }
-      const routeHash=location.hash.slice(1);const initial=routeHash.startsWith('page-')?routeHash.slice(5):routeHash;if(initial&&document.getElementById(initial)){if(initial==='teacher-login')recordAppAnalytics('teacher_entry_view','login_screen');go(initial);return}
+      const routeHash=location.hash.slice(1);const initial=routeHash.startsWith('page-')?routeHash.slice(5):routeHash;if(initial==='teacher-login'&&new URLSearchParams(location.search).get('intent')==='teacher-signup'){startTeacherSignup();const cleanUrl=new URL(location.href);cleanUrl.searchParams.delete('intent');history.replaceState(null,'',cleanUrl.pathname+cleanUrl.search+cleanUrl.hash);return}if(initial&&document.getElementById(initial)){if(initial==='teacher-login')recordAppAnalytics('teacher_entry_view','login_screen');go(initial);return}
       window.location.replace('index.html');
     }
     async function finishAuth(requestedRole){
@@ -1186,6 +1201,7 @@
     function startTeacherSignup(){
       go('teacher-login');
       if(authModes.teacher!=='signup')toggleAuthMode('teacher');
+      recordAppAnalytics('teacher_signup_view','role=teacher');
       document.getElementById('teacher-name')?.focus();
     }
     function closeDemoRosterUnavailable(){document.getElementById('demo-roster-modal').hidden=true;document.getElementById('demo-roster-register-button')?.focus()}

@@ -153,11 +153,15 @@ async function startUpload(request: Request) {
   });
   const uploadUrl = response.headers.get("Location");
   if (!uploadUrl || !uploadUrl.startsWith("https://www.googleapis.com/upload/drive/v3/files?")) throw new Error("Google Drive 업로드 세션을 만들지 못했습니다.");
-  const { error: sessionError } = await service.from("solit_drive_upload_sessions").insert({
-    id: sessionId, lecture_id: lectureId, teacher_id: user.id, folder_id: folder.id, drive_folder_id: driveFolderId,
-    title, original_filename: filename, mime_type: mimeType, size_bytes: sizeBytes, upload_session_uri: uploadUrl,
+  const { error: sessionError } = await service.rpc("reserve_lecture_upload", {
+    p_session_id: sessionId, p_lecture_id: lectureId, p_teacher_id: user.id, p_folder_id: folder.id,
+    p_drive_folder_id: driveFolderId, p_title: title, p_original_filename: filename,
+    p_mime_type: mimeType, p_size_bytes: sizeBytes, p_upload_session_uri: uploadUrl,
   });
-  if (sessionError) throw new Error("업로드 정보를 저장하지 못했습니다.");
+  if (sessionError) {
+    await fetch(uploadUrl, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
+    throw new Error(sessionError.message || "업로드 정보를 저장하지 못했습니다.");
+  }
   return json({ uploadSessionId: sessionId, uploadUrl, lectureId });
 }
 async function completeUpload(request: Request) {

@@ -55,7 +55,7 @@ function toBase64(bytes: Uint8Array): string {
 
 function userMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : "";
-  if (message.startsWith("질문") || message.startsWith("강의")) return message;
+  if (message.startsWith("질문") || message.startsWith("강의") || message.startsWith("이 강의") || message.startsWith("무료")) return message;
   if (message === "답변이 완성되지 않아 저장하지 않았습니다. 잠시 후 다시 요청해 주세요.") return message;
   return "답변을 만들지 못했습니다. 잠시 후 다시 요청해 주세요.";
 }
@@ -162,6 +162,14 @@ Deno.serve(async (request) => {
     }
     if (!questionText.trim() && !imagePart) {
       return json({ error: "문제 사진이나 질문 내용을 확인할 수 없습니다." }, 400);
+    }
+
+    if (teacherPreview) {
+      const { error: quotaError } = await service.rpc("claim_teacher_preview_question", {
+        p_teacher_id: user.id,
+        p_lecture_id: lecture.id,
+      });
+      if (quotaError) throw new Error(quotaError.message || "강사 테스트 질문 한도를 확인하지 못했습니다.");
     }
 
     if (!teacherPreview && questionId) {

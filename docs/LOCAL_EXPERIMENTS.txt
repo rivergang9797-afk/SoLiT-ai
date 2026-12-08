@@ -1,0 +1,32 @@
+SoLiT 로컬 실행 및 배포 가이드
+
+아래 파일 경로는 저장소 루트 기준입니다.
+
+로컬에서 확인하기
+
+웹 화면만 보기
+
+저장소 루트에서 실행합니다.
+
+python3 -m http.server 8000 --bind 127.0.0.1 --directory website
+
+브라우저에서 http://127.0.0.1:8000/app.html#demo를 엽니다. 공개 체험의 예시 해설을 보는 데 Gemini API 키는 필요하지 않습니다. 로컬 방문을 운영 통계에서 제외하려면 로컬 복사본의 website/index.html에서 SCRIPT_URL, website/app.html에서 ANALYTICS_SCRIPT_URL을 빈 문자열로 설정하세요.
+
+Python으로 강의 분석과 해설 생성하기
+
+준비물은 Python 3, ffmpeg·ffprobe, Gemini API 키, 강의 영상 파일과 문제 이미지입니다. 로컬 분석은 Supabase나 Google Drive 설정 없이 실행할 수 있습니다.
+
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+
+프로젝트 루트에 .env를 만들고 GEMINI_API_KEY를 설정합니다. 필요하면 GEMINI_MODEL도 지정할 수 있습니다. 강의 영상과 실험 데이터는 Git에 포함되지 않으므로 직접 준비하세요. 전사 → 프레임 추출 → 프로필 생성·검토 → 문항별 해설 생성 명령은 강의 튜터 실행 가이드 (src/lecture_tutor/README.md)의 순서를 따릅니다. 가이드의 영상 경로는 준비한 파일에 맞게 바꾸세요.
+
+새 환경에 배포하기
+
+1. Supabase — 새 프로젝트를 만들고 supabase/migrations/의 SQL을 파일명 순서대로 적용합니다. 인증 설정 (website/AUTH_SETUP.md)을 참고해 인증 메일의 사이트 주소와 허용 리디렉션 주소를 등록합니다. 외부 수강생에게 가입 확인 메일을 보낼 환경이라면 custom SMTP를 설정합니다.
+2. 웹사이트 — website/supabase-config.js에 대상 프로젝트의 URL과 공개용 Publishable key를 설정합니다. Git 저장소를 Netlify에 연결하고 website/의 정적 파일을 게시합니다. 예를 들어 저장소 루트를 Base directory로 쓰면 Publish directory는 website입니다.
+3. 영상 업로드 및 분석 — Google Drive 설정 (website/GOOGLE_DRIVE_SETUP.md)에서 OAuth와 서버 비밀값을 설정해 drive-oauth, drive-upload, lecture-analysis-worker를 배포합니다. 운영자 계정으로 강사 화면에서 공용 Drive를 연결하고, 워커 실행 가이드 (src/lecture_worker/README.md)에 따라 VESSL 또는 Mac에서 워커를 시작합니다.
+4. 실시간 해설 — Supabase Edge Function Secrets에 GEMINI_API_KEY를 등록하고 해설 함수 설정 (website/STUDENT_ANSWER_SETUP.md)에 따라 answer-student-question을 배포합니다. 웹 변경은 Netlify에, 이 함수의 프롬프트 변경은 Supabase에 각각 배포해야 반영됩니다.
+
+Gemini API 키, Google OAuth 시크릿, Drive 암호화 키, 워커 토큰 등의 실제 값은 필요한 실행 환경에만 설정합니다. Apps Script 소스 (website/analytics/Code.gs)는 방문·체험 통계용입니다. 별도 환경에서 집계가 필요하면 자체 스프레드시트와 웹 앱 주소를 사용하세요.

@@ -2,15 +2,24 @@
 
 SoLiT은 **강의에서 배운 풀이를 새로운 문제에 적용할 수 있도록 돕는 수학 튜터**입니다. 강사가 올린 영상에서 개념과 풀이 전략, 적용 조건을 정리합니다. 수강생이 문제 사진이나 PDF를 올리면 해당 강의의 내용을 바탕으로 단계별 해설을 생성합니다.
 
-[서비스 홈](https://solve-like-my-teacher.netlify.app/) · [로그인 없이 체험하기](https://solve-like-my-teacher.netlify.app/app.html#demo) · [강사 가입](https://solve-like-my-teacher.netlify.app/app.html?intent=teacher-signup#teacher-login)
+[강사로 가입해 내 영상 테스트하기](https://solve-like-my-teacher.netlify.app/app.html?intent=teacher-signup#teacher-login) · [로그인 없이 예시 보기](https://solve-like-my-teacher.netlify.app/app.html#demo) · [서비스 홈](https://solve-like-my-teacher.netlify.app/)
 
-## 체험 순서
+## 내 강의 영상으로 해설 생성하기
+
+1. **강사로 가입**하고 가입 이메일을 인증한 뒤 로그인합니다.
+2. 강사 화면에서 강의 폴더를 만들고, 강의 영상과 제목을 입력한 뒤 **영상 업로드**를 누릅니다. 풀이 전략이 잘 드러나는 짧은 영상으로 시작하면 결과를 비교하기 쉽습니다.
+3. 강의 분석이 완료되면 **내 강의로 해설 테스트**에서 해당 강의를 선택합니다. 영상에서 설명한 풀이법을 적용할 수 있는 새 문제를 사진이나 PDF로 첨부하고 **답변 확인하기**를 누릅니다.
+4. 생성된 해설에서 강의의 개념이나 풀이 전략이 어느 단계에 쓰였는지 확인합니다.
+
+강사 계정만으로 테스트할 수 있으며, 배포 사이트에서는 별도의 API 키 입력이 필요 없습니다.
+
+## 로그인 없이 예시 보기
 
 1. [공개 체험](https://solve-like-my-teacher.netlify.app/app.html#demo)을 열고 **학생 화면 보기**를 누릅니다.
 2. **삼차함수의 비율관계** 강의를 선택한 뒤 예시 문항을 첨부해 전송합니다.
 3. 단계별 SoLiT 해설을 끝까지 확인한 뒤 **일반 AI 답변과 비교하기**를 누릅니다. 강의에서 다룬 개념이 풀이에 어떻게 쓰였는지 비교할 수 있습니다.
 
-공개 체험에서는 준비된 예시 답변을 보여줍니다. 로그인 후 문제를 제출하면 해당 강의 프로필을 사용해 Gemini가 새 해설을 생성합니다. 배포 사이트를 이용할 때는 별도로 API 키를 입력할 필요가 없습니다.
+공개 체험에서는 준비된 예시 답변을 보여줍니다. 강사 화면에서 문제를 제출하면 해당 강의 프로필을 사용해 Gemini가 새 해설을 생성합니다.
 
 ## 이용 방법
 

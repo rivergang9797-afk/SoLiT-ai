@@ -512,7 +512,7 @@
           <h1 id="teacher-auth-title">강사 로그인</h1><p id="teacher-auth-intro">등록된 강사 계정으로 로그인하세요.</p>
           <div class="auth-register-only" id="teacher-name-wrap" hidden><label class="field-label" for="teacher-name">이름</label><input class="field" id="teacher-name" type="text" maxlength="80" autocomplete="name" placeholder="이름"></div>
           <label class="field-label" for="teacher-email">이메일</label><input class="field" id="teacher-email" type="email" autocomplete="email" placeholder="teacher@example.com" required>
-          <label class="field-label" for="teacher-password">비밀번호</label><input class="field" id="teacher-password" type="password" autocomplete="current-password" minlength="8" placeholder="8자 이상" required>
+          <label class="field-label" for="teacher-password">비밀번호</label><input class="field" id="teacher-password" type="password" autocomplete="current-password" minlength="6" placeholder="6자 이상" required>
           <button class="button primary" id="teacher-auth-submit" type="submit">로그인</button>
           <button class="auth-switch" id="teacher-auth-toggle" type="button" onclick="toggleAuthMode('teacher')">처음이신가요? 회원가입</button>
           <button class="auth-switch auth-resend" id="teacher-auth-resend" type="button" onclick="resendConfirmation('teacher')" hidden>인증 메일 다시 보내기</button>
@@ -544,7 +544,7 @@
           <h1 id="student-auth-title">학생 로그인</h1><p id="student-auth-intro">등록된 학생 계정으로 로그인하세요.</p>
           <div class="auth-register-only" id="student-name-wrap" hidden><label class="field-label" for="student-name">이름</label><input class="field" id="student-name" type="text" maxlength="80" autocomplete="name" placeholder="이름"></div>
           <label class="field-label" for="student-email">이메일</label><input class="field" id="student-email" type="email" autocomplete="email" placeholder="student@example.com" required>
-          <label class="field-label" for="student-password">비밀번호</label><input class="field" id="student-password" type="password" autocomplete="current-password" minlength="8" placeholder="8자 이상" required>
+          <label class="field-label" for="student-password">비밀번호</label><input class="field" id="student-password" type="password" autocomplete="current-password" minlength="6" placeholder="6자 이상" required>
           <button class="button primary" id="student-auth-submit" type="submit">로그인</button>
           <button class="auth-switch" id="student-auth-toggle" type="button" onclick="toggleAuthMode('student')">처음이신가요? 회원가입</button>
           <button class="auth-switch auth-resend" id="student-auth-resend" type="button" onclick="resendConfirmation('student')" hidden>인증 메일 다시 보내기</button>
@@ -1140,7 +1140,7 @@
       if(/email address not authorized/i.test(message))return 'Supabase 기본 메일 발송은 프로젝트 팀 이메일 주소만 지원합니다. SMTP 설정이 필요합니다.';
       if(/rate limit|too many requests/i.test(message))return '인증 메일 발송 한도에 도달했습니다. 잠시 후 다시 시도해 주세요.';
       if(/already registered|user already registered/i.test(message))return '이미 가입된 이메일입니다. 로그인해 주세요.';
-      if(/password should be at least/i.test(message))return '비밀번호는 8자 이상 입력해 주세요.';
+      if(/password should be at least/i.test(message))return '비밀번호는 6자 이상 입력해 주세요.';
       return message;
     }
     async function continueAfterConfirmation(){
@@ -1355,7 +1355,7 @@
     document.getElementById('student-question-file').addEventListener('change',event=>{const file=event.target.files[0];document.getElementById('student-question-state').textContent=file?`${file.name} · ${formatBytes(file.size)}`:''});
     function formatBytes(bytes){return bytes<1024*1024?`${Math.ceil(bytes/1024)}KB`:`${(bytes/1024/1024).toFixed(1)}MB`}
     function getVideoDurationSeconds(file){return new Promise((resolve,reject)=>{const video=document.createElement('video');const url=URL.createObjectURL(file);const cleanup=()=>{video.removeAttribute('src');video.load();URL.revokeObjectURL(url)};video.preload='metadata';video.onloadedmetadata=()=>{const duration=video.duration;cleanup();Number.isFinite(duration)&&duration>0?resolve(duration):reject(new Error('영상 길이를 확인하지 못했습니다.'))};video.onerror=()=>{cleanup();reject(new Error('영상 길이를 읽지 못했습니다. 파일을 확인해 주세요.'))};video.src=url})}
-    function safeFilename(filename){return filename.normalize('NFKC').replace(/[^\p{L}\p{N}._-]+/gu,'_').replace(/^\.+/,'').slice(-120)||'upload'}
+    function safeFilename(filename){return filename.normalize('NFKC').replace(/[^A-Za-z0-9._-]+/g,'_').replace(/^\.+/,'').slice(-120)||'upload'}
     async function currentUserForUpload(role){
       if(!authClient)throw new Error('저장소 설정을 찾을 수 없습니다.');
       const {data:{user},error}=await authClient.auth.getUser();if(error||!user)throw new Error('로그인 상태가 만료됐습니다. 다시 로그인해 주세요.');

@@ -4,6 +4,10 @@ SoLiT은 **강의에서 배운 풀이를 새로운 문제에 적용할 수 있�
 
 [강사로 가입해 내 영상 테스트하기](https://solve-like-my-teacher.netlify.app/app.html?intent=teacher-signup#teacher-login) · [로그인 없이 예시 보기](https://solve-like-my-teacher.netlify.app/app.html#demo) · [서비스 홈](https://solve-like-my-teacher.netlify.app/)
 
+## SW·AI비즈니스응용설계 과제 평가 안내
+
+과제 평가를 위해 서비스를 시연하실 때는 별도로 제출한 [README_TA.md](https://chatgpt.com/library?file_id=libfile_d850c0820b7481918c71dd15044590b8&account_id=personal)를 참고해 주세요. 시연 계정과 **삼차함수의 비율관계** 강의 영상 업로드부터 예시 문항 해설 생성까지의 절차를 담았습니다. 링크에 접근할 수 없는 경우 과제 제출물에 첨부된 같은 이름의 파일을 열어 주세요.
+
 ## 내 강의 영상으로 해설 생성하기
 
 1. **강사로 가입**하고 가입 이메일을 인증한 뒤 로그인합니다.

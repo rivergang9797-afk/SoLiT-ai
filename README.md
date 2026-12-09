@@ -94,5 +94,4 @@ cd ~/SoLiT-ai && git pull --ff-only origin main && bash scripts/start_vessl_work
 초기 설정은 [VESSL 워커 가이드](src/lecture_worker/README.md#vessl-workspace에서-실행)를 참고하세요.
 
 - [로컬 실행 및 배포 가이드](docs/LOCAL_EXPERIMENTS.txt)
-- [강의 분석과 문항별 해설 생성 명령](src/lecture_tutor/README.md)IMENTS.txt)
 - [강의 분석과 문항별 해설 생성 명령](src/lecture_tutor/README.md)

@@ -3,29 +3,32 @@ import argparse
 import json
 from pathlib import Path
 
-from ..common.llm import generate_json, image_part
+from ..common.llm import generate_json
+from .source_parts import lecture_source_parts
 from ..lecture_profile.schemas import LECTURE_PROFILE_SCHEMA
 
 
 ROOT = Path(__file__).resolve().parents[2]
-PROMPT = """너는 고등학교 수학 강의 자료를 분석해 해당 강의에 한정된 지식 프로필을 만드는 분석자다.
-전사문과 판서 프레임에서 강사가 실제로 설명한 개념, 관계, 적용 조건, 풀이 순서를 추출한다.
+PROMPT = """너는 고등학교 수학 수업 자료에서 강의 프로필을 추출한다.
+학생이 새 문제에 활용할 수 있도록, 어떤 문제 조건을 보고 어떤 개념이나 풀이 방법을 선택하는지 정리한다.
 
-규칙:
-- 영상 앞부분이나 일부 예시에 치우치지 말고, 시간순 전사와 판서 프레임을 처음부터 끝까지 살펴 전체 강의의 핵심 개념, 관계, 적용 조건, 풀이 순서와 예시를 빠짐없이 정리한다.
-- 전사 시각과 프레임 파일명의 t...s 시각은 영상 내 시각이다. 시간순 흐름과 서로 가까운 구간의 설명·판서를 함께 해석한다.
-- 반복 설명은 하나로 묶되, 서로 다른 조건·예외·풀이 단계·예시는 임의로 합치거나 생략하지 않는다.
-- 제공된 전사와 프레임에 근거해 작성하고, 불명확한 내용은 uncertainties에 남긴다.
-- 전사문에 없는 설명을 강사가 한 것처럼 쓰지 않는다. 수학적 오류가 의심되면 조용히 고치지 말고 불확실성에 표시한다.
-- 판서만으로 강사의 말이나 의도를 추정하지 않는다. 전사와 판서가 서로 보완하는 경우에만 함께 해석한다.
-- 일반적인 3차함수 지식을 강의에서 다룬 내용인 것처럼 추가하지 않는다.
-- 적용 조건, 사용할 때의 순서, 성립하지 않는 경우나 주의점을 구분한다.
-- evidence에는 확인 가능한 전사 구절과 시각 또는 프레임 파일명을 적는다.
-- 출력은 제공된 JSON schema를 따르고, 모든 문자열은 한국어로 작성한다.
+- 제공된 자료의 전체 범위에서 핵심 개념, 관계, 적용 조건, 풀이 순서, 예제, 예외와 주의점을 추출한다.
+  PDF가 구간으로 나뉘어 제공되면 해당 구간의 모든 페이지를 확인한다.
+- 자료에서 확인되는 범위에서 주목할 문제 조건 → 선택할 방법 → 적용 순서로 정리한다.
+  반복 설명은 합치고 적용 조건이나 예외가 다른 관계는 구분한다.
+- evidence에는 내부 검토용 근거를 남긴다. 영상 전사와 음성 전사는 확인 가능한 시각과 구절,
+  판서 캡처는 시각이나 파일명, 수업 자료는 파일명과 확인 가능한 위치를 기록한다.
+  PDF에서는 업로드 PDF의 파일 내 페이지와 본문에 인쇄된 쪽수를 구분한다.
+  분할 PDF는 업로드 PDF 기준으로 환산하며, 확인되지 않은 인쇄 쪽수는 추정하지 않는다.
+- 수업에서 다룬 근거가 있는 예제는 lecture_examples에 [수업 예제], 수업 자료에서만 확인되는
+  예제는 [자료 예제]로 기록한다. 수업 자료에서만 확인되는 내용을 강사의 발언으로 기록하지 않는다.
+- 수식, 지시 대상 또는 자료 사이의 대응이 불명확하면 근거와 함께 uncertainties에 남긴다.
+  오류가 의심되는 수식이나 조건은 확인 가능한 근거와 함께 uncertainties에 남긴다  제공된 자료에 없는 일반 수학 지식을 강의에서 다룬 내용으로 추가하지 않는다.
+- 제공된 JSON 스키마를 따르고 한국어로 작성한다.
 """
 
 
-def analyze_lecture(transcript_path, frames_dir, lecture_id, output_path):
+def analyze_lecture(transcript_path, frames_dir, lecture_id, output_path, *, source_context=None, source_type=None, materials_dir=None):
     transcript_path = Path(transcript_path)
     frames_dir = Path(frames_dir)
     output_path = Path(output_path)
@@ -33,21 +36,12 @@ def analyze_lecture(transcript_path, frames_dir, lecture_id, output_path):
         raise FileExistsError(f"출력 파일이 이미 있습니다: {output_path}")
     if not transcript_path.is_file():
         raise FileNotFoundError(f"전사 파일을 찾을 수 없습니다: {transcript_path}")
-    frames = sorted(
-        path for path in frames_dir.iterdir()
-        if path.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}
-    ) if frames_dir.is_dir() else []
-    if not frames:
-        raise FileNotFoundError(f"판서 프레임 이미지가 없습니다: {frames_dir}")
-
-    transcript = transcript_path.read_text(encoding="utf-8")
-    contents = [
-        PROMPT,
-        f"강의 ID: {lecture_id}\n\n[강의 전사]\n{transcript}",
-        "[시간순 판서 프레임]",
-    ]
-    for frame in frames:
-        contents.extend([f"프레임 파일: {frame.name}", image_part(frame)])
+    contents = [PROMPT, f"강의 ID: {lecture_id}"]
+    if source_context:
+        contents.append(f"{source_context}. 근거에는 업로드 PDF의 파일 내 페이지 번호를 사용한다.")
+    contents.extend(lecture_source_parts(
+        transcript_path, frames_dir, source_type=source_type, materials_dir=materials_dir,
+    ))
 
     profile = json.loads(generate_json(contents, LECTURE_PROFILE_SCHEMA))
     profile["lecture_id"] = lecture_id
@@ -65,8 +59,13 @@ def main():
     parser.add_argument("--frames-dir", required=True)
     parser.add_argument("--lecture-id", required=True)
     parser.add_argument("--output", required=True)
+    parser.add_argument("--source-type", choices=("강의 영상", "강의 음성", "수업 자료"))
+    parser.add_argument("--materials-dir", help="함께 분석할 수업 자료 폴더")
     args = parser.parse_args()
-    analyze_lecture(args.transcript, args.frames_dir, args.lecture_id, args.output)
+    analyze_lecture(
+        args.transcript, args.frames_dir, args.lecture_id, args.output,
+        source_type=args.source_type, materials_dir=args.materials_dir,
+    )
     print(f"강의 프로필 저장 완료: {args.output}")
 
 

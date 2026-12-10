@@ -15,13 +15,11 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(ROOT / ".env")
 
-from src.common.media import extract_board_frames, video_duration_seconds
+from src.lecture_worker.lecture_source import prepare_lecture_source
 from src.common.stt import STT
-from src.lecture_tutor.analyze_lecture import analyze_lecture
-from src.lecture_tutor.validate_lecture import validate_lecture_profile
+from src.lecture_worker.profile_analysis import analyze_lecture_source
 
 _stt_model = None
-MAX_LECTURE_SECONDS = 120 * 60
 
 
 def required(name):
@@ -94,70 +92,29 @@ class AnalysisBroker:
                         raise RuntimeError("영상 다운로드 중 일부 데이터가 누락됐습니다.")
 
 
+def transcribe_lecture_media(source):
+    global _stt_model
+    if _stt_model is None:
+        print(f"Whisper 모델 로딩: {os.getenv('WHISPER_MODEL', 'medium')}", flush=True)
+        _stt_model = STT(
+            model_name=os.getenv("WHISPER_MODEL", "medium"),
+            device="cpu", compute_type="int8",
+        )
+    return _stt_model.transcribe_file(
+        source, include_timestamps=True, show_progress=True
+    )
+
+
 def run_analysis(broker, lecture, worker_id):
     scratch = analysis_scratch_root()
     os.environ.setdefault("HF_HOME", str(scratch / "hf-cache"))
-    title = lecture.get("title") or lecture.get("lecture_id") or "제목 없는 강의"
     with tempfile.TemporaryDirectory(prefix="solit-lecture-", dir=scratch) as work:
         root = Path(work)
-        suffix = Path(lecture.get("title") or "lecture").suffix
-        if suffix.lower() not in {".mp4", ".mov", ".webm"}:
-            suffix = {"video/quicktime": ".mov", "video/webm": ".webm"}.get(
-                lecture.get("mime_type"), ".mp4"
-            )
-        video = root / f"source{suffix}"
-        expected_bytes = int(lecture.get("size_bytes") or 0)
-        available_bytes = shutil.disk_usage(root).free
-        if expected_bytes and available_bytes < expected_bytes + 2 * 1024**3:
-            raise RuntimeError("Mac 임시 저장 공간이 부족합니다. 영상 크기와 여유 공간을 확인해 주세요.")
-        print(f"영상 다운로드 시작: {title}", flush=True)
-        broker.download(lecture, worker_id, video)
-        print(f"영상 다운로드 완료: {title}", flush=True)
-        duration = video_duration_seconds(video)
-        if duration > MAX_LECTURE_SECONDS:
-            raise RuntimeError("강의 영상은 최대 120분까지 분석할 수 있습니다.")
-        print(f"영상 길이 확인 완료: {int(duration // 60)}분", flush=True)
-
-        transcript_path = root / "transcript.txt"
-        print(f"음성 전사 시작: {title}", flush=True)
-        global _stt_model
-        if _stt_model is None:
-            print(f"Whisper 모델 로딩: {os.getenv('WHISPER_MODEL', 'medium')}", flush=True)
-            _stt_model = STT(
-                model_name=os.getenv("WHISPER_MODEL", "medium"),
-                device="cpu", compute_type="int8",
-            )
-        transcript = _stt_model.transcribe_file(
-            video, include_timestamps=True, show_progress=True
+        transcript_path, frames_dir = prepare_lecture_source(
+            root, lecture, lambda source: broker.download(lecture, worker_id, source),
+            transcribe_lecture_media,
         )
-        if not transcript.strip():
-            raise RuntimeError("영상에서 음성을 전사하지 못했습니다.")
-        transcript_path.write_text(transcript, encoding="utf-8")
-        print(f"음성 전사 완료: {title}", flush=True)
-
-        frames_dir = root / "frames"
-        print(f"판서 프레임 추출 시작: {title}", flush=True)
-        frames = extract_board_frames(
-            video,
-            frames_dir,
-            max_frames=int(os.getenv("MAX_BOARD_FRAMES", "60")),
-            interval_seconds=int(os.getenv("BOARD_FRAME_INTERVAL_SECONDS", "120")),
-        )
-        print(f"판서 프레임 추출 완료: {len(frames)}장", flush=True)
-        draft_path = root / "profile.draft.json"
-        print(f"강의 프로필 생성 시작: {title}", flush=True)
-        draft = analyze_lecture(transcript_path, frames_dir, lecture["lecture_id"], draft_path)
-        profile_path = root / "profile.json"
-        report_path = root / "validation.json"
-        print(f"강의 프로필 수학 검토 시작: {title}", flush=True)
-        profile, report = validate_lecture_profile(
-            draft_path, transcript_path, frames_dir, profile_path, report_path
-        )
-        print(f"강의 프로필 검토 완료: {title}", flush=True)
-        return profile, {
-            "relation_reviews": report.get("relation_reviews", []),
-            "global_notes": report.get("global_notes", []),
-        }
+        return analyze_lecture_source(root, lecture, transcript_path, frames_dir)
 
 
 def analysis_scratch_root():

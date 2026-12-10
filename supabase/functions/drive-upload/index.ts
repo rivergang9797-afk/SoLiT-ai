@@ -9,7 +9,13 @@ const DRIVE_API = "https://www.googleapis.com/drive/v3";
 const DRIVE_UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const FOLDER_MIME = "application/vnd.google-apps.folder";
-const VIDEO_MIMES = new Set(["video/mp4", "video/quicktime", "video/webm"]);
+const MEDIA_MIMES = new Set([
+  "video/mp4", "video/quicktime", "video/webm",
+  "audio/mpeg", "audio/mp4", "audio/wav", "audio/ogg", "audio/flac", "audio/webm", "audio/aac",
+]);
+const VISUAL_MIMES = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
+const MAX_IMAGE_BYTES = 10 * 1024 ** 2;
+const MAX_PDF_BYTES = 100 * 1024 ** 2;
 
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, "Content-Type": "application/json; charset=utf-8" } });
@@ -119,9 +125,15 @@ async function startUpload(request: Request) {
   const mimeType = String(body.mimeType || "");
   const sizeBytes = Number(body.sizeBytes);
   if (title.length < 1 || title.length > 160) throw new Error("강의 제목은 1~160자로 입력해 주세요.");
-  if (!folderId || !filename || filename.length > 255) throw new Error("강의 폴더와 영상 파일을 확인해 주세요.");
-  if (!VIDEO_MIMES.has(mimeType)) throw new Error("MP4, MOV, WebM 형식만 업로드할 수 있습니다.");
-  if (!Number.isSafeInteger(sizeBytes) || sizeBytes <= 0) throw new Error("영상 파일 크기를 확인할 수 없습니다.");
+  if (!folderId || !filename || filename.length > 255) throw new Error("강의 폴더와 자료 파일을 확인해 주세요.");
+  if (!MEDIA_MIMES.has(mimeType) && !VISUAL_MIMES.has(mimeType)) {
+    throw new Error("지원하지 않는 강의 자료 형식입니다.");
+  }
+  if (!Number.isSafeInteger(sizeBytes) || sizeBytes <= 0) throw new Error("자료 파일 크기를 확인할 수 없습니다.");
+  const visualLimit = mimeType === "application/pdf" ? MAX_PDF_BYTES : MAX_IMAGE_BYTES;
+  if (VISUAL_MIMES.has(mimeType) && sizeBytes > visualLimit) {
+    throw new Error(`강의 자료는 파일당 ${visualLimit / 1024 ** 2} MiB까지 업로드할 수 있습니다.`);
+  }
 
   const service = serviceClient();
   let folder: { id: string; folder_name: string } | null = null;

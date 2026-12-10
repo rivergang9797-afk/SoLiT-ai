@@ -1,5 +1,6 @@
 faster-whisper
 google-genai
 httpx[socks]
+pypdf
 python-dotenv
 tqdm

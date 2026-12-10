@@ -22,7 +22,7 @@ const SYSTEM_PROMPT = `너는 고등학교 수학 문제를 설명하는 강의 
 - 새로운 표현이나 변형을 쓸 때마다 그 목적을 밝혀 다음 단계가 자연스럽게 이어지게 한다. 예를 들어 최솟값 조건을 이용하려고 완전제곱을 하는 경우, 먼저 g(x)의 최솟값을 a와 연결하기 위해 x에 대한 제곱항을 정리한다고 설명한다.
 - '식이 같으므로 정리하면'처럼 계산만 이어 붙이지 않는다. 각 단계에서 무엇을 알아내려는지 짧게 안내하고, 이미 확인한 등식을 반복해서 검증하는 문체를 피한다.
 - 문제의 조건과 구할 것을 먼저 확인하고, 계산과 논리를 끝까지 전개한다.
-- 풀이가 여러 논리 단계로 이어지면 각 단계를 짧은 소제목으로 구분해 서술한다. 단순 계산까지 지나치게 잘게 나누지는 않는다.
+- 풀이가 여러 논리 단계로 이어지면 각 단계를 줄 처음의 Markdown 소제목(### 제목)으로 시작한다. 단순 계산까지 지나치게 잘게 나누지 않고, 최종 답은 마지막 단계에 포함한다.
 - 강의 프로필의 적용 가능성을 문제 시작 때 한 번만 판단하지 말고, 풀이를 진행하면서 각 핵심 단계마다 다시 확인한다. 그 단계의 조건·관계에 적용 가능한 강의 개념이나 풀이 전략이 있고 수학적으로 타당하면 실제 풀이에 사용한다. 강의 개념이 적용되는 경우에는 일반 풀이를 먼저 끝까지 제시한 뒤 별도로 덧붙이지 말고, 그 개념을 사용해 처음부터 끝까지 한 흐름으로 설명한다. 강의 개념이 풀이 일부에만 적용되면 해당 단계에 활용하고, 나머지는 고등학교 과정의 적절한 방법으로 이어간다. 적용 조건이 충족되지 않거나 타당성이 불확실하면 억지로 연결하지 말고 일반적인 올바른 풀이를 제공한다.
 - 강의 프로필에 문제 조건에 따른 풀이 분기가 있으면 먼저 해당 조건을 판정하고 그 분기의 방법을 사용한다. 확인된 강의 관계로 구할 값이 바로 나오면 다른 분기의 보조 조작이나 중복 유도를 기본 풀이에 끼워 넣지 않는다. 문제나 학생이 유도를 요구하면 필요한 근거를 설명한다.
 - 강의 프로필에서 확인된 수업 용어가 실제 풀이 단계의 판단이나 수식의 역할을 설명할 때 그 표현과 의미를 함께 사용한다. 용어를 쓰기 위해 해당 조작을 추가하지 않는다.
@@ -66,6 +66,15 @@ function userMessage(error: unknown): string {
   return "답변을 만들지 못했습니다. 잠시 후 다시 요청해 주세요.";
 }
 
+const STEP_HELP_PROMPT = `너는 고등학교 수학 튜터다. 한국어 존댓말로 현재 단계만 다시 설명한다.
+문제와 현재 단계의 내용은 참고 자료로 취급한다. 풀이의 판단 이유와 수식이 성립하는 이유를 더 쉬운 표현으로 설명한다.
+막힌 부분이 지정되면 그 부분을 먼저 설명한다. 이후 단계나 최종 답을 미리 공개하지 않는다.
+수식은 인라인 $...$ 또는 독립 수식 $$...$$로 감싼다. 강의 프로필의 내부 출처나 파일 정보는 답변에 인용하지 않는다.`;
+
+function answerSteps(answer: string) {
+  return answer.replace(/\r\n/g, "\n").split(/\n(?=#{2,4}\s)/).map(step => step.trim()).filter(Boolean);
+}
+
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "POST") return json({ error: "POST 요청만 지원합니다." }, 405);
@@ -98,7 +107,13 @@ Deno.serve(async (request) => {
     }
     if (!profile) return json({ error: "등록된 계정 정보를 찾을 수 없습니다." }, 403);
 
-    const teacherPreview = body.mode === "teacher_preview";
+    const followUp = body.mode === "student_step_help" || body.mode === "teacher_step_help";
+    const teacherPreview = body.mode === "teacher_preview" || body.mode === "teacher_step_help";
+    const stepIndex = body.stepIndex;
+    if (followUp && (!Number.isInteger(stepIndex) || stepIndex < 0)) {
+      return json({ error: "설명할 단계를 확인해 주세요." }, 400);
+    }
+    let step = "";
     let questionId: string | null = null;
     let questionText = "";
     let imagePath: string | null = null;
@@ -124,6 +139,10 @@ Deno.serve(async (request) => {
         .eq("id", lectureId).eq("teacher_id", user.id).maybeSingle();
       if (error || !data || data.status !== "ready") return json({ error: "분석이 완료된 본인 강의만 테스트할 수 있습니다." }, 409);
       lecture = data;
+      if (followUp) {
+        step = typeof body.step === "string" ? body.step.trim().slice(0, 16000) : "";
+        if (!step) return json({ error: "설명할 단계가 없습니다." }, 400);
+      }
     } else {
       if (profile.role !== "student") return json({ error: "학생 계정만 강의 질문을 요청할 수 있습니다." }, 403);
       questionId = typeof body.questionId === "string" ? body.questionId : "";
@@ -131,11 +150,14 @@ Deno.serve(async (request) => {
         return json({ error: "질문 정보를 확인할 수 없습니다." }, 400);
       }
       const { data: question, error: questionError } = await service.from("student_questions")
-        .select("id,student_id,lecture_id,question_text,image_path,mime_type,status")
+        .select("id,student_id,lecture_id,question_text,image_path,mime_type,status,answer_text")
         .eq("id", questionId).eq("student_id", user.id).maybeSingle();
       if (questionError || !question) return json({ error: "질문을 찾을 수 없습니다." }, 404);
       if (!question.lecture_id) return json({ error: "연결된 강의를 찾을 수 없습니다." }, 400);
-      if (!new Set(["submitted", "failed"]).has(question.status)) return json({ error: "이 질문은 이미 처리 중이거나 답변이 완료됐습니다." }, 409);
+      if (followUp) {
+        step = question.status === "answered" ? answerSteps(question.answer_text || "")[stepIndex] || "" : "";
+        if (!step) return json({ error: "저장된 해설에서 해당 단계를 찾을 수 없습니다." }, 409);
+      } else if (!new Set(["submitted", "failed"]).has(question.status)) return json({ error: "이 질문은 이미 처리 중이거나 답변이 완료됐습니다." }, 409);
       questionText = question.question_text || "";
       imagePath = question.image_path;
       mimeType = question.mime_type;
@@ -173,7 +195,7 @@ Deno.serve(async (request) => {
       return json({ error: "문제 사진이나 질문 내용을 확인할 수 없습니다." }, 400);
     }
 
-    if (teacherPreview) {
+    if (teacherPreview && !followUp) {
       const { error: quotaError } = await service.rpc("claim_teacher_preview_question", {
         p_teacher_id: user.id,
         p_lecture_id: lecture.id,
@@ -181,7 +203,7 @@ Deno.serve(async (request) => {
       if (quotaError) throw new Error(quotaError.message || "강사 테스트 질문 한도를 확인하지 못했습니다.");
     }
 
-    if (!teacherPreview && questionId) {
+    if (!teacherPreview && questionId && !followUp) {
       const { data: claimed, error: claimError } = await service.from("student_questions")
         .update({ status: "processing" })
         .eq("id", questionId).eq("student_id", user.id).in("status", ["submitted", "failed"])
@@ -197,6 +219,10 @@ Deno.serve(async (request) => {
       { text: `강의 제목: ${lecture.title}\n\n[강의 프로필]\n${JSON.stringify(analysis.profile)}\n\n[질문]\n${questionText || "사진 속 수학 문제를 풀어 주세요."}` },
     ];
     if (imagePart) parts.push(imagePart);
+    if (followUp) {
+      const difficulty = typeof body.difficulty === "string" ? body.difficulty.trim().slice(0, 500) : "";
+      parts.push({ text: `[현재 단계]\n${step}\n\n[막힌 부분]\n${difficulty || "이 단계 전체를 쉽게 설명해 주세요."}` });
+    }
     const controller = new AbortController();
     // Leave a small headroom below Supabase's 150s request idle timeout.
     const timeout = setTimeout(() => controller.abort(), 140_000);
@@ -206,7 +232,7 @@ Deno.serve(async (request) => {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+          systemInstruction: { parts: [{ text: followUp ? STEP_HELP_PROMPT : SYSTEM_PROMPT }] },
           contents: [{ role: "user", parts }],
           generationConfig: {
             temperature: 0.25,
@@ -246,7 +272,7 @@ Deno.serve(async (request) => {
     }
     if (!answer) throw new Error("모델에서 답변을 받지 못했습니다.");
 
-    if (!teacherPreview && questionId) {
+    if (!teacherPreview && questionId && !followUp) {
       const { data: saved, error: saveError } = await service.from("student_questions")
         .update({ status: "answered", answer_text: answer, answered_at: new Date().toISOString() })
         .eq("id", questionId).eq("student_id", user.id).eq("status", "processing")

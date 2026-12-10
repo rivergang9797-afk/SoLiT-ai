@@ -38,7 +38,7 @@ async function userFromRequest(request: Request) {
   const { data: { user }, error } = await client.auth.getUser();
   if (error || !user) throw new Error("로그인 세션을 확인할 수 없습니다.");
   const { data: profile, error: profileError } = await client.from("profiles").select("role").eq("id", user.id).single();
-  if (profileError || profile?.role !== "teacher") throw new Error("강사 계정만 강의 영상을 업로드할 수 있습니다.");
+  if (profileError || profile?.role !== "teacher") throw new Error("강사 계정만 강의 자료를 관리할 수 있습니다.");
   return { user, client };
 }
 async function decryptToken(ciphertext: string, ivText: string): Promise<string> {
@@ -229,12 +229,45 @@ async function completeUpload(request: Request) {
   if (updateError) console.error("Could not mark Drive upload session completed", updateError.message);
   return json({ completed: true, lectureId: session.lecture_id });
 }
+async function deleteLecture(request: Request, lectureId: unknown) {
+  const { user } = await userFromRequest(request);
+  if (typeof lectureId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(lectureId)) {
+    return json({ error: "삭제할 강의를 확인해 주세요." }, 400);
+  }
+  const service = serviceClient();
+  const { data: lecture, error: lookupError } = await service.from("lectures")
+    .select("drive_file_id,storage_path")
+    .eq("id", lectureId).eq("teacher_id", user.id).maybeSingle();
+  if (lookupError) throw new Error("강의 정보를 확인하지 못했습니다.");
+  if (!lecture) return json({ deleted: true });
+
+  if (lecture.drive_file_id) {
+    const token = await driveAccessToken(service);
+    const response = await fetch(`${DRIVE_API}/files/${encodeURIComponent(lecture.drive_file_id)}?fields=id`, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ trashed: true }),
+    });
+    if (!response.ok && response.status !== 404) {
+      throw new Error("Google Drive에서 원본 파일을 휴지통으로 이동하지 못했습니다.");
+    }
+  } else if (lecture.storage_path) {
+    const { error } = await service.storage.from("lecture-videos").remove([lecture.storage_path]);
+    if (error) throw new Error("원본 파일을 삭제하지 못했습니다.");
+  }
+
+  const { error } = await service.from("lectures").delete().eq("id", lectureId).eq("teacher_id", user.id);
+  if (error) throw new Error("강의 목록에서 삭제하지 못했습니다. 다시 시도해 주세요.");
+  return json({ deleted: true });
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "POST") return json({ error: "요청 방식을 확인해 주세요." }, 405);
   try {
     const body = await request.clone().json().catch(() => ({}));
     if (body.action === "start") return await startUpload(request);
+    if (body.action === "delete") return await deleteLecture(request, body.lectureId);
     if (body.action === "complete") return await completeUpload(request);
     return json({ error: "지원하지 않는 요청입니다." }, 400);
   } catch (error) {

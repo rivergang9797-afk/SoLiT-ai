@@ -64,21 +64,14 @@
     .upload-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--mint);color:var(--green);margin:0 auto 12px;font-size:19px;font-weight:800}
     .upload-zone strong{display:block;font-size:14px}
     .upload-zone span{display:block;color:var(--muted);font-size:12px;margin-top:4px}
+    .question-file-preview{display:block;max-width:100%;max-height:220px;width:auto;height:auto;object-fit:contain;margin:10px auto 0;border-radius:8px}
+    .question-file-preview[hidden]{display:none}
     .upload-zone .upload-selected-file{margin:10px auto 0;padding:8px 10px;max-width:min(100%,560px);border-radius:8px;background:#edf3ed;color:var(--green);font-size:13px;font-weight:750;overflow-wrap:anywhere}
     .visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
     .notice{font-size:12px;color:#65756d;background:#f4f6f2;border-radius:10px;padding:12px 14px;margin:16px 0 0}
     .file-state{margin-top:12px;font-size:13px;color:var(--green);font-weight:650}
     .folder-create-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-top:18px}
-    .teacher-folder-list{margin-top:14px}
-    .teacher-folder-row{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}
-    .teacher-folder-row:last-child{border-bottom:0}
-    .teacher-folder-info{flex:1;min-width:0}
-    .teacher-folder-info strong{display:block;overflow-wrap:anywhere}
-    .teacher-folder-info small{display:block;margin-top:4px;color:var(--muted);font-size:12px}
-    .teacher-folder-actions{display:flex;gap:8px;flex-wrap:wrap}
-    .teacher-folder-actions button{border:1px solid var(--line);border-radius:7px;background:#fffdf8;color:var(--green);padding:7px 10px;font-size:12px;font-weight:700;cursor:pointer}
-    .teacher-folder-actions button.delete{color:#8c342c}
-    @media(max-width:620px){.folder-create-row{grid-template-columns:1fr}.teacher-folder-row{align-items:flex-start;flex-direction:column}.teacher-folder-actions{width:100%}}
+    @media(max-width:620px){.folder-create-row{grid-template-columns:1fr}}
     .demo-flow{padding-bottom:76px}
     .demo-progress{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:8px 0 20px;color:var(--muted);font-size:13px;font-weight:700}
     .demo-progress-step{display:inline-flex;align-items:center;gap:8px;border:1px solid transparent;border-radius:6px;padding:8px 14px;background:transparent;color:var(--muted)}
@@ -287,8 +280,9 @@
     .teacher-lecture-group-head::-webkit-details-marker{display:none}
     .teacher-lecture-group-head::after{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);margin-right:3px}
     .teacher-lecture-folder-group[open] .teacher-lecture-group-head::after{transform:rotate(45deg)}
-    .teacher-lecture-group-head strong{font-size:14px;color:var(--ink)}
-    .teacher-lecture-group-count{margin-left:auto;color:var(--muted);font-size:12px;font-weight:700;white-space:nowrap}
+    .teacher-lecture-group-head strong{min-width:0;overflow-wrap:anywhere;font-size:14px;color:var(--ink)}
+    .teacher-lecture-group-tools{margin-left:auto;display:flex;align-items:center;gap:6px;flex:none}
+    .teacher-lecture-group-count{color:var(--muted);font-size:12px;font-weight:700;white-space:nowrap}
     .teacher-lecture-group-list{display:grid;gap:6px;padding:8px}
     .teacher-lecture-empty{margin:0;padding:8px;color:var(--muted);font-size:13px}
     .teacher-lecture-group-list .teacher-lecture-row{margin:0;padding-block:8px}
@@ -296,12 +290,18 @@
     .teacher-lecture-topline{display:flex;align-items:center;justify-content:space-between;gap:12px}
     .teacher-lecture-folder{color:var(--muted);font-size:12px;font-weight:750}
     .teacher-lecture-title{color:var(--ink);font-size:16px;font-weight:750;line-height:1.4;overflow-wrap:anywhere}
-    .teacher-lecture-title-line{display:flex;align-items:center;gap:10px;min-width:0}
+    .teacher-lecture-title-line{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
     .teacher-lecture-title-line .teacher-lecture-title{flex:1;min-width:0}
     .teacher-title-editor{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
     .teacher-title-editor .field{min-width:0;padding:8px 10px}
     .teacher-title-editor .button{flex:none;padding:8px 11px;font-size:12px}
-    .teacher-lecture-title-edit,.teacher-lecture-delete{flex:none;min-width:68px;padding:6px 10px;font-size:12px}
+    .teacher-lecture-row-actions{display:grid;grid-template-columns:repeat(3,60px);gap:4px;flex:none;margin-left:auto}
+    .teacher-lecture-row-actions .pill{justify-content:center;padding:0;min-height:26px}
+    .teacher-lecture-action{font:inherit;font-size:11px;font-weight:750;line-height:1;min-height:26px;padding:0 6px;white-space:nowrap;border:1px solid var(--line);border-radius:5px;background:#fffdf8;color:var(--green);cursor:pointer}
+    .teacher-lecture-action.delete{color:#8c342c}
+    .teacher-lecture-group-tools .teacher-lecture-action{min-height:24px}
+    .teacher-lecture-folder-group:not([open]) .teacher-lecture-group-tools button{display:none}
+    @media(max-width:480px){.teacher-lecture-topline,.teacher-lecture-group-head{flex-wrap:wrap}.teacher-lecture-title-line{flex-basis:100%}}
     .teacher-title-edit-error{margin:0;color:#a13f36;font-size:12px}
     #teacher-preview-submit[data-state="error"]{background:#a13f36;border-color:#a13f36}
     #teacher-preview-submit[data-state="success"]{background:#246a50;border-color:#246a50}
@@ -430,21 +430,40 @@
     @media(prefers-reduced-motion:reduce){.demo-answer-solit .bubble.assistant>.step-label,.demo-answer-solit .bubble.assistant .step-lecture-callout small,.demo-answer-solit .bubble.assistant .step-lecture-callout strong,.demo-answer-solit .bubble.assistant .step-lecture-callout p{animation:none!important}}
   .brand .brand-i{position:relative}
     .brand .brand-i::before{content:"";position:absolute;top:.22em;left:50%;width:.15em;height:.15em;border-radius:50%;background:#e88a44;transform:translateX(-50%)}
-    select.field{appearance:none;min-height:48px;border:2px solid #879b8d;padding:10px 38px 10px 13px;background-image:linear-gradient(45deg,transparent 50%,#275542 50%),linear-gradient(135deg,#275542 50%,transparent 50%);background-position:right 18px center,right 13px center;background-size:5px 5px;background-repeat:no-repeat}
+    select.field{appearance:none;font-size:16px;min-height:48px;border:2px solid #879b8d;padding:10px 38px 10px 13px;background-image:linear-gradient(45deg,transparent 50%,#275542 50%),linear-gradient(135deg,#275542 50%,transparent 50%);background-position:right 18px center,right 13px center;background-size:5px 5px;background-repeat:no-repeat}
     select.field:focus-visible{outline:2px solid var(--green);outline-offset:2px}
     select.field:disabled{opacity:.65}
     .upload-zone{border:2px dashed #668874;background:#f3f8f3}
     .upload-zone strong{display:inline-block;padding:9px 15px;border-radius:8px;background:#285743;color:#fff;font-size:15px}
     .upload-zone:focus-within,.upload-zone.is-dragging,.demo-composer.is-dragging{outline:2px solid #285743;outline-offset:3px;background:#e5f2e7}
     .demo-composer .demo-attach-button{background:#285743;color:#fff;border-color:#285743;font-weight:750}
-    .teacher-lecture-row .teacher-lecture-delete{color:#9c332a}
     .teacher-lecture-title-line{flex-wrap:wrap}
 
+    .teacher-dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;padding-bottom:0}
+    .teacher-dashboard-grid>.panel{min-width:0;margin:0;padding-bottom:24px}
+    @media(min-width:801px){
+      .teacher-dashboard-grid{grid-template-rows:var(--teacher-row-heights,auto auto)}
+      .teacher-dashboard-grid>.panel{min-height:0;overflow-y:auto}
+    }
+    .teacher-registration-card .panel-title{margin-bottom:10px;padding-bottom:10px}
+    .teacher-registration-card .field-label{margin:10px 0 4px}
+    .teacher-registration-card .upload-zone{padding:12px}
+    .teacher-registration-card .upload-zone strong{padding:8px 12px}
+    .teacher-registration-card .upload-selected-file{margin-top:6px;padding:0;background:none;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .teacher-registration-card .upload-zone [hidden]{display:none}
+    .teacher-registration-card .file-state:empty{margin:0}
+    .teacher-registration-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    @media(max-width:500px){.teacher-registration-fields{grid-template-columns:minmax(0,1fr);gap:0}}
+    .teacher-management-section{margin-top:20px;padding-top:16px;border-top:1px solid #d9d3c7}
+    .teacher-preview-back{margin-bottom:16px}
+    .teacher-dashboard-grid .teacher-roster-editor{margin-top:8px}
+    .teacher-roster-editor summary{cursor:pointer;font-weight:700}
+    .teacher-dashboard-grid .library-row{overflow-wrap:anywhere;flex-wrap:wrap}
+    #operator-drive-panel{margin-top:16px}
+    @media(max-width:800px){.teacher-dashboard-grid{grid-template-columns:minmax(0,1fr)}}
     .answer-step{margin:0 0 14px;padding:14px;border:1px solid #d7dfd6;border-radius:12px;background:#fafaf5}
     .answer-step-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
     .answer-step-help{margin-top:12px;padding:12px;border-left:3px solid #668874;background:#edf3ed}
-    .answer-step-form{margin-top:10px}
-    .answer-step-form .field{margin-top:5px}
   </style>
 </head>
 <body>
@@ -547,15 +566,20 @@
     <section class="page" id="teacher-dashboard">
       <div class="shell">
         <div class="dashboard-top"><div><p class="eyebrow">INSTRUCTOR WORKSPACE</p><h1>강사 페이지</h1><p>직접 업로드한 강의 자료를 관리합니다.</p></div></div>
-        <div class="dashboard-grid">
-              <div class="upload-card"><span class="pill">LECTURE PROFILE</span><h3 style="margin-top:16px">강의 자료</h3><p>업로드가 끝나면 분석 대기열에 등록됩니다. 분석 시작 여부와 진행 상태는 아래 ‘내 자료’에서 확인할 수 있습니다.</p><p class="notice" id="teacher-lecture-quota">무료 이용 한도: 강의 3개</p><label class="field-label" for="teacher-lecture-title">강의 제목</label><input class="field" id="teacher-lecture-title" type="text" maxlength="160" placeholder="강의 제목"><label class="field-label" for="teacher-lecture-folder">강의 폴더</label><select class="field" id="teacher-lecture-folder"><option value="">먼저 폴더를 만들어 주세요</option></select><label class="upload-zone" for="teacher-lecture-file" style="margin-top:12px"><input id="teacher-lecture-file" type="file" accept=".mp4,.mov,.webm,.mp3,.m4a,.wav,.ogg,.opus,.flac,.aac,.jpg,.jpeg,.png,.webp,.pdf"><span class="upload-icon">↑</span><strong>강의 자료 선택</strong><span>또는 파일을 여기로 끌어다 놓으세요</span><span>영상·음성 최대 120분 · 필기·판서 사진 최대 10 MiB · 강의안·개념교재 PDF 최대 100 MiB</span></label><button class="button quiet" id="teacher-lecture-sample" type="button" hidden>시연 강의 영상 첨부</button><div class="file-state" id="teacher-lecture-state" aria-live="polite"></div><button class="button primary" id="teacher-lecture-upload" type="button" style="width:100%;margin-top:14px" onclick="uploadLecture()">자료 업로드</button></div>
-          <div class="upload-card"><span class="pill">TEACHER PROFILE</span><h3 style="margin-top:16px">문제풀이 영상 분석</h3><p>여러 문제풀이 영상에서 강사의 공통된 풀이·설명 방식을 추출하는 기능입니다.</p><button class="button" onclick="go('teacher-profile-coming-soon')">서비스 준비 중</button></div>
+        <div class="dashboard-grid teacher-dashboard-grid">
+          <div class="panel teacher-registration-card"><div class="panel-title"><div><h3>강의 등록</h3><p>업로드한 자료는 분석 대기열에 등록됩니다. 진행 상태는 ‘강의 관리’에서 확인할 수 있습니다.</p></div></div><p class="notice" id="teacher-lecture-quota">무료 이용 한도: 강의 3개</p><div class="teacher-registration-fields"><div><label class="field-label" for="teacher-lecture-title">강의 제목</label><input class="field" id="teacher-lecture-title" type="text" maxlength="160" placeholder="강의 제목"></div><div><label class="field-label" for="teacher-lecture-folder">강의 폴더</label><select class="field" id="teacher-lecture-folder"><option value="">먼저 폴더를 만들어 주세요</option></select></div></div><label class="upload-zone" for="teacher-lecture-file" style="margin-top:12px"><input id="teacher-lecture-file" type="file" accept=".mp4,.mov,.webm,.mp3,.m4a,.wav,.ogg,.opus,.flac,.aac,.jpg,.jpeg,.png,.webp,.pdf"><strong>강의 자료 선택</strong><span id="teacher-lecture-drop-hint">파일을 끌어다 놓아도 됩니다</span><span class="upload-selected-file" id="teacher-lecture-file-name" aria-live="polite" hidden></span><span>영상·음성 최대 120분 · 필기·판서 사진 최대 10 MiB · 강의안·개념교재 PDF 최대 100 MiB</span></label><button class="button quiet" id="teacher-lecture-sample" type="button" hidden>시연 강의 영상 첨부</button><div class="file-state" id="teacher-lecture-state" aria-live="polite"></div><button class="button primary" id="teacher-lecture-upload" type="button" style="width:100%;margin-top:14px" onclick="uploadLecture()">자료 업로드</button></div>
+          <div class="panel library"><div class="panel-title"><div><h3>강의 관리</h3><p>등록한 강의와 분석 상태를 확인합니다.</p></div></div><button class="button primary" type="button" onclick="go('teacher-preview')">내 강의로 질의응답 테스트 →</button><p class="notice" id="teacher-analysis-notice" role="status" aria-live="polite" hidden></p><div id="teacher-lecture-list"><p class="notice">업로드한 강의 자료가 여기에 표시됩니다.</p></div><div class="teacher-folder-panel teacher-management-section"><div class="folder-create-row"><input class="field" id="teacher-folder-new-name" type="text" maxlength="100" placeholder="새 폴더 이름"><button class="button primary" id="teacher-folder-create" type="button" onclick="createTeacherFolder()">폴더 만들기</button></div><p class="file-state" id="teacher-folder-status" role="status" aria-live="polite"></p></div></div>
+          <div class="panel library"><div class="panel-title"><div><h3>수강생 등록</h3><p>학생 이메일을 등록하고 이용할 강의 폴더를 지정합니다.</p></div><span class="pill" id="roster-usage">0 / 1명</span></div><p class="notice" id="roster-quota">무료 이용 한도: 수강생 1명. 등록한 이메일과 같은 주소로 가입한 학생에게 선택한 폴더를 이용할 권한이 연결됩니다.</p><label class="field-label" for="roster-student-email">학생 이메일</label><input class="field" id="roster-student-email" type="email" placeholder="student@example.com" autocomplete="off"><div class="field-label" style="margin-top:14px">이용 가능한 폴더</div><div class="folder-access-list" id="teacher-folder-options"><p class="notice">먼저 강의 폴더를 만들어 주세요.</p></div><button class="button primary" id="roster-register-button" type="button" onclick="registerStudent()">수강생 등록</button><p class="file-state" id="roster-status" role="status" aria-live="polite"></p></div>
+          <div class="panel library"><div class="panel-title"><div><h3>수강생 관리</h3><p>수강생별로 이용할 강의 폴더를 변경합니다.</p></div></div><div id="teacher-roster-list"><p class="notice">등록된 수강생이 여기에 표시됩니다.</p></div></div>
         </div>
-        <div class="panel library" style="margin-top:16px"><div class="panel-title"><div><h3>내 강의로 해설 테스트</h3><p>분석이 완료된 강의를 선택해 문제를 질문하고, 강의 내용을 반영한 답변을 직접 확인합니다.</p></div><span class="pill">강사 미리보기</span></div><p class="notice" id="teacher-preview-quota">무료 이용 한도: 강의별 테스트 질문·보충 설명 합계 3회</p><label class="field-label" for="teacher-preview-folder">1. 강의 폴더</label><select class="field" id="teacher-preview-folder"><option value="">분석 완료된 강의 폴더 선택</option></select><label class="field-label" for="teacher-preview-lecture">2. 테스트할 강의</label><select class="field" id="teacher-preview-lecture" disabled><option value="">먼저 폴더를 선택해 주세요</option></select><label class="field-label" for="teacher-preview-file" style="margin-top:15px">3. 테스트할 문제</label><label class="upload-zone" for="teacher-preview-file" style="margin-top:6px"><input id="teacher-preview-file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"><span class="upload-icon">↑</span><strong>문제 사진 또는 PDF 선택</strong><span>또는 파일을 여기로 끌어다 놓으세요</span><span class="upload-selected-file" id="teacher-preview-file-name" aria-live="polite">선택된 파일 없음</span><span>JPG, PNG, WebP, PDF · 최대 10MB · 테스트 후 임시 파일 삭제</span></label><button class="button quiet" id="teacher-preview-sample" type="button" hidden>시연 문항 첨부</button><label class="field-label" for="teacher-preview-text">질문 (선택)</label><textarea class="field" id="teacher-preview-text" maxlength="3000" placeholder="문제와 관련해 추가로 질문할 내용이 있으면 적어 주세요."></textarea><span class="visually-hidden" id="teacher-preview-state" role="status" aria-live="polite"></span><button class="button primary" id="teacher-preview-submit" type="button" style="width:100%;margin-top:14px" aria-live="polite" onclick="submitTeacherPreviewQuestion()">답변 확인하기</button><div class="panel" id="teacher-preview-result" hidden style="margin-top:18px"><div class="panel-title"><div><h3>강의 내용에 연결한 해설</h3><p>이 결과는 선택한 강의 프로필과 테스트 문제를 바탕으로 생성했습니다.</p></div><span class="pill">SoLiT</span></div><div id="teacher-preview-answer" class="student-answer-content"></div></div></div>
-        <div class="panel library teacher-drive-panel" id="operator-drive-panel" hidden><div class="panel-title"><div><h3>SoLiT 공용 Google Drive</h3><p>운영자 계정의 Drive를 강의 영상 저장소로 연결합니다.</p></div><span class="pill" id="operator-drive-state">연결 확인 중</span></div><p class="file-state" id="operator-drive-email" aria-live="polite"></p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button class="button primary" id="operator-drive-connect" type="button" onclick="connectOperatorDrive()">공용 Drive 연결</button><button class="button quiet" id="operator-drive-disconnect" type="button" onclick="disconnectOperatorDrive()" hidden>연결 해제</button></div><p class="notice">운영자 계정 하나만 연결합니다. 강사와 학생은 Drive에 직접 접근하지 않고 SoLiT 안에서 권한에 따라 자료를 이용합니다.</p></div>
-        <div class="panel library teacher-folder-panel"><div class="panel-title"><div><h3>강의 폴더 관리</h3><p>강의를 묶어 정리하고, 수강생별 이용 권한을 설정할 수 있습니다.</p></div><span class="pill">내 폴더</span></div><div class="folder-create-row"><input class="field" id="teacher-folder-new-name" type="text" maxlength="100" placeholder="새 폴더 이름"><button class="button primary" id="teacher-folder-create" type="button" onclick="createTeacherFolder()">폴더 만들기</button></div><p class="file-state" id="teacher-folder-status" role="status" aria-live="polite"></p><div class="teacher-folder-list" id="teacher-folder-list"><p class="notice">폴더를 불러오는 중입니다.</p></div></div>
-        <div class="panel library"><div class="panel-title"><div><h3>수강생 등록 및 이용 범위 설정</h3><p>학생 이메일을 등록하고 이용할 강의 폴더를 지정합니다.</p></div><span class="pill" id="roster-usage">0 / 1명</span></div><p class="notice" id="roster-quota">무료 이용 한도: 수강생 1명. 등록한 이메일과 같은 주소로 가입한 학생에게 선택한 폴더를 이용할 권한이 연결됩니다.</p><label class="field-label" for="roster-student-email">학생 이메일</label><input class="field" id="roster-student-email" type="email" placeholder="student@example.com" autocomplete="off"><div class="field-label" style="margin-top:14px">이용 가능한 폴더</div><div class="folder-access-list" id="teacher-folder-options"><p class="notice">먼저 강의 폴더를 만들어 주세요.</p></div><button class="button primary" id="roster-register-button" type="button" onclick="registerStudent()">수강생 등록 / 권한 변경</button><p class="file-state" id="roster-status" role="status" aria-live="polite"></p><div id="teacher-roster-list"><p class="notice">등록된 수강생이 여기에 표시됩니다.</p></div></div>
-        <div class="panel library"><div class="panel-title"><div><h3>내 자료</h3><p>업로드한 강의 영상과 분석 진행 상태</p></div><span class="pill">개인 자료</span></div><p class="notice" id="teacher-analysis-notice" role="status" aria-live="polite" hidden></p><div id="teacher-lecture-list"><p class="notice">업로드한 강의 자료가 여기에 표시됩니다.</p></div></div>
+        <div class="panel library teacher-drive-panel" id="operator-drive-panel" hidden><div class="panel-title"><div><h3>SoLiT 공용 Google Drive</h3><p>운영자 계정의 Drive를 강의 자료 저장소로 연결합니다.</p></div><span class="pill" id="operator-drive-state">연결 확인 중</span></div><p class="file-state" id="operator-drive-email" aria-live="polite"></p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button class="button primary" id="operator-drive-connect" type="button" onclick="connectOperatorDrive()">공용 Drive 연결</button><button class="button quiet" id="operator-drive-disconnect" type="button" onclick="disconnectOperatorDrive()" hidden>연결 해제</button></div><p class="notice">운영자 계정 하나만 연결합니다. 강사와 학생은 Drive에 직접 접근하지 않고 SoLiT 안에서 권한에 따라 자료를 이용합니다.</p></div>
+      </div>
+    </section>
+
+    <section class="page" id="teacher-preview">
+      <div class="shell workspace">
+        <button class="button quiet teacher-preview-back" type="button" onclick="go('teacher-dashboard')">← 강사 페이지</button>
+        <div class="panel library"><div class="panel-title"><div><h3>내 강의로 질의응답 테스트</h3><p>분석이 완료된 강의를 선택해 문제를 질문하고, 강의 내용을 반영한 답변을 직접 확인합니다.</p></div><span class="pill">강사 미리보기</span></div><p class="notice" id="teacher-preview-quota">무료 이용 한도: 강의별 테스트 질문·보충 설명 합계 3회</p><label class="field-label" for="teacher-preview-folder">1. 강의 폴더</label><select class="field" id="teacher-preview-folder"><option value="">분석 완료된 강의 폴더 선택</option></select><label class="field-label" for="teacher-preview-lecture">2. 테스트할 강의</label><select class="field" id="teacher-preview-lecture" disabled><option value="">먼저 폴더를 선택해 주세요</option></select><label class="field-label" for="teacher-preview-file" style="margin-top:15px">3. 테스트할 문제</label><label class="upload-zone" for="teacher-preview-file" style="margin-top:6px"><input id="teacher-preview-file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"><span class="upload-icon">↑</span><strong>문제 사진 또는 PDF 선택</strong><img class="question-file-preview" id="teacher-preview-file-image" alt="첨부한 문제 미리보기" hidden><span>또는 파일을 여기로 끌어다 놓으세요</span><span class="upload-selected-file" id="teacher-preview-file-name" aria-live="polite">선택된 파일 없음</span><span>JPG, PNG, WebP, PDF · 최대 10MB · 테스트 후 임시 파일 삭제</span></label><button class="button quiet" id="teacher-preview-sample" type="button" hidden>시연 문항 첨부</button><label class="field-label" for="teacher-preview-text">질문 (선택)</label><textarea class="field" id="teacher-preview-text" maxlength="3000" placeholder="문제와 관련해 추가로 질문할 내용이 있으면 적어 주세요."></textarea><span class="visually-hidden" id="teacher-preview-state" role="status" aria-live="polite"></span><button class="button primary" id="teacher-preview-submit" type="button" style="width:100%;margin-top:14px" aria-live="polite" onclick="submitTeacherPreviewQuestion()">답변 확인하기</button><div class="panel" id="teacher-preview-result" hidden style="margin-top:18px"><div class="panel-title"><div><h3>강의 내용에 연결한 해설</h3><p>이 결과는 선택한 강의 프로필과 테스트 문제를 바탕으로 생성했습니다.</p></div><span class="pill">SoLiT</span></div><div id="teacher-preview-answer" class="student-answer-content"></div></div></div>
       </div>
     </section>
 
@@ -598,7 +622,7 @@
     <section class="page" id="student-lecture">
       <div class="shell workspace">
         <div class="section-head"><div><p class="eyebrow">STUDENT QUESTIONS</p><h2>질문하기</h2></div><button class="button quiet" onclick="go('student-dashboard')">← 내 강의</button></div>
-        <form class="panel" id="student-question-form" onsubmit="submitStudentQuestion(event)"><div class="panel-title"><div><h3>새 질문</h3><p>문제 사진을 올리면 강의 분석 내용에 연결해 해설합니다.</p></div><span class="pill">내 질문</span></div><p class="notice">무료 이용 한도: 강의별 질문 3회</p><label class="field-label" for="student-question-lecture">강의</label><select class="field" id="student-question-lecture"><option value="">등록된 강의 선택</option></select><label class="field-label" for="student-question-text">질문 (선택)</label><textarea class="field" id="student-question-text" maxlength="3000" placeholder="어느 부분이 막혔는지 적어 주세요."></textarea><label class="upload-zone" for="student-question-file" style="margin-top:12px"><input id="student-question-file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"><span class="upload-icon">↑</span><strong>문제 사진 또는 PDF 선택</strong><span>또는 파일을 여기로 끌어다 놓으세요</span><span>JPG, PNG, WebP, PDF · 최대 10MB</span></label><div class="file-state" id="student-question-state" aria-live="polite"></div><button class="button primary" id="student-question-submit" type="submit" style="width:100%;margin-top:14px">질문하고 해설 받기</button></form>
+        <form class="panel" id="student-question-form" onsubmit="submitStudentQuestion(event)"><div class="panel-title"><div><h3>새 질문</h3><p>문제 사진을 올리면 강의 분석 내용에 연결해 해설합니다.</p></div><span class="pill">내 질문</span></div><p class="notice">무료 이용 한도: 강의별 질문 3회</p><label class="field-label" for="student-question-lecture">강의</label><select class="field" id="student-question-lecture"><option value="">등록된 강의 선택</option></select><label class="field-label" for="student-question-text">질문 (선택)</label><textarea class="field" id="student-question-text" maxlength="3000" placeholder="어느 부분이 막혔는지 적어 주세요."></textarea><label class="upload-zone" for="student-question-file" style="margin-top:12px"><input id="student-question-file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"><span class="upload-icon">↑</span><strong>문제 사진 또는 PDF 선택</strong><img class="question-file-preview" id="student-question-file-image" alt="첨부한 문제 미리보기" hidden><span>또는 파일을 여기로 끌어다 놓으세요</span><span>JPG, PNG, WebP, PDF · 최대 10MB</span></label><div class="file-state" id="student-question-state" aria-live="polite"></div><button class="button primary" id="student-question-submit" type="submit" style="width:100%;margin-top:14px">질문하고 해설 받기</button></form>
         <section class="panel" id="student-answer-result" hidden aria-live="polite" style="margin-top:16px"><div class="panel-title"><div><h3>강의 내용에 연결한 해설</h3><p>선택한 강의의 분석 내용과 문제를 함께 참고했습니다.</p></div><span class="pill">SoLiT</span></div><div id="student-answer-content" class="student-answer-content"></div></section>
       </div>
     </section>
@@ -807,7 +831,7 @@
     function renderPage(id){
       const current=document.querySelector('.page.active');
       if(current&&current.id!==id)previousPage=current.id;
-      if(id!=='teacher-dashboard')updateTeacherDemoButtons(false);
+      if(id!=='teacher-dashboard'&&id!=='teacher-preview')updateTeacherDemoButtons(false);
       document.querySelectorAll('.page').forEach(page=>page.classList.toggle('active',page.id===id));
       setHeaderAuthState(headerLoggedIn);
       recordAppAnalytics('page_view',`page=${id}`);
@@ -818,6 +842,7 @@
     }
     const protectedPages={
       'teacher-dashboard':{role:'teacher',login:'teacher-login'},
+      'teacher-preview':{role:'teacher',login:'teacher-login'},
       'student-dashboard':{role:'student',login:'student-login'},
       'student-lecture':{role:'student',login:'student-login'}
     };
@@ -1105,35 +1130,29 @@
         await revealGeneratedAnswer(body,steps[index]);
         if(!card.isConnected)return;
         const actions=document.createElement('div');actions.className='answer-step-actions';
-        const next=document.createElement('button');next.type='button';next.className='button primary';next.textContent='이해했어요';
+        const next=document.createElement('button');next.type='button';next.className='button primary';next.textContent='여기까지 이해했어요';
         const help=document.createElement('button');help.type='button';help.className='button quiet';help.textContent='한 번 더 설명해 주세요';
-        actions.append(next,help);card.append(actions);
-        const form=document.createElement('form');form.className='answer-step-form';form.hidden=true;
-        const label=document.createElement('label');label.textContent='어떤 부분이 막혔나요? (선택)';
-        const input=document.createElement('input');input.className='field';input.maxLength=500;label.append(input);
-        const send=document.createElement('button');send.type='submit';send.className='button primary';send.textContent='보충 설명 받기';
-        const formActions=document.createElement('div');formActions.className='answer-step-actions';formActions.append(send);
-        const status=document.createElement('p');status.setAttribute('role','status');
-        form.append(label,formActions,status);card.append(form);
-        const explanations=document.createElement('div');card.append(explanations);
+        actions.append(next,help);
+        const status=document.createElement('p');status.setAttribute('role','status');status.hidden=true;
+        const explanations=document.createElement('div');
+        card.append(explanations,actions,status);
         next.addEventListener('click',()=>{
-          actions.remove();form.remove();
+          actions.remove();status.remove();
           if(index+1<steps.length)void showStep(index+1);
         });
-        help.addEventListener('click',()=>{form.hidden=!form.hidden;if(!form.hidden)input.focus()});
-        form.addEventListener('submit',async event=>{
-          event.preventDefault();
-          if(send.disabled)return;
-          send.disabled=true;next.disabled=true;help.disabled=true;status.textContent='보충 설명을 만들고 있습니다…';
+        help.addEventListener('click',async()=>{
+          if(help.disabled)return;
+          next.disabled=true;help.disabled=true;
+          status.hidden=false;status.textContent='보충 설명을 만들고 있습니다…';
           try{
-            const explanation=await requestHelp(index,steps[index],input.value.trim());
+            const explanation=await requestHelp(index,steps[index]);
             if(!card.isConnected)return;
             const supplement=document.createElement('div');supplement.className='answer-step-help';
             explanations.append(supplement);
             await revealGeneratedAnswer(supplement,explanation);
-            input.value='';form.hidden=true;status.textContent='';next.focus();
+            status.hidden=true;status.textContent='';
           }catch(error){status.textContent=error?.message||'보충 설명을 받지 못했습니다. 다시 시도해 주세요.'}
-          finally{send.disabled=false;next.disabled=false;help.disabled=false}
+          finally{next.disabled=false;help.disabled=false}
         });
       }
       if(steps.length)await showStep(0);
@@ -1154,6 +1173,7 @@
       if(profile.role!==gate.role){renderPage(gate.login);setAuthStatus(gate.role,'이 계정은 해당 페이지에 접근할 수 있는 역할이 아닙니다.','error');return}
       renderPage(id);
       if(id==='teacher-dashboard')loadTeacherWorkspace();
+      if(id==='teacher-preview')loadTeacherLectures();
       if(id==='teacher-dashboard')startTeacherAnalysisRefresh();
       if(id==='student-dashboard'||id==='student-lecture')loadStudentWorkspace();
     }
@@ -1429,12 +1449,27 @@
     }
     document.getElementById('demo-question-file').addEventListener('change',handleDemoFileChange);
     document.getElementById('demo-question-text').addEventListener('input',()=>{const button=document.getElementById('demo-send-button');button.disabled=!demoAttachments.length&&!document.getElementById('demo-question-text').value.trim();if(button.disabled)setDemoAttention([]);else setDemoAttention([button])});
-    document.getElementById('teacher-lecture-file').addEventListener('change',event=>{const file=event.target.files[0];const state=document.getElementById('teacher-lecture-state');state.textContent=file?`${file.name} · ${formatBytes(file.size)}`:'';state.title=file?file.name:''});
+    document.getElementById('teacher-lecture-file').addEventListener('change',event=>{
+      const file=event.target.files[0];
+      const fileName=document.getElementById('teacher-lecture-file-name');
+      fileName.textContent=file?`${file.name} · ${formatBytes(file.size)}`:'';
+      fileName.title=fileName.textContent;
+      fileName.hidden=!file;
+      document.getElementById('teacher-lecture-drop-hint').hidden=Boolean(file);
+      document.getElementById('teacher-lecture-state').textContent='';
+    });
     document.getElementById('teacher-preview-file').addEventListener('change',event=>{const file=event.target.files[0];document.getElementById('teacher-preview-file-name').textContent=file?`${file.name} · ${formatBytes(file.size)}`:'선택된 파일 없음';resetTeacherPreviewButton()});
     document.getElementById('teacher-preview-folder').addEventListener('change',()=>{updateTeacherPreviewLectureOptions();resetTeacherPreviewButton()});
     document.getElementById('teacher-preview-lecture').addEventListener('change',resetTeacherPreviewButton);
     document.getElementById('teacher-preview-text').addEventListener('input',resetTeacherPreviewButton);
     document.getElementById('teacher-lecture-list').addEventListener('click',event=>{
+      const folderButton=event.target.closest('[data-folder-action]');
+      if(folderButton){
+        event.preventDefault();
+        const group=folderButton.closest('.teacher-lecture-folder-group');
+        if(group)manageTeacherFolder(folderButton.dataset.folderAction,group.dataset.folder);
+        return;
+      }
       const button=event.target.closest('[data-lecture-action]');if(!button)return;
       const row=button.closest('.teacher-lecture-row');if(!row)return;
       if(button.dataset.lectureAction==='edit')beginTeacherLectureTitleEdit(row);
@@ -1480,6 +1515,20 @@
       });
     }
     enableFileDrop(document.getElementById('demo-question-file').closest('.demo-composer'),addDemoFiles);
+    function showQuestionFilePreview(inputId,file){
+      const image=document.getElementById(`${inputId}-image`);
+      const previous=image.getAttribute('src');
+      image.removeAttribute('src');
+      image.hidden=true;
+      if(previous)URL.revokeObjectURL(previous);
+      if(!file||!['image/jpeg','image/png','image/webp'].includes(inferredMime(file)))return;
+      image.src=URL.createObjectURL(file);
+      image.hidden=false;
+    }
+    for(const inputId of ['teacher-preview-file','student-question-file']){
+      document.getElementById(inputId).addEventListener('change',event=>showQuestionFilePreview(inputId,event.target.files[0]));
+    }
+    document.getElementById('student-question-form').addEventListener('reset',()=>showQuestionFilePreview('student-question-file'));
     function formatBytes(bytes){return bytes<1024*1024?`${Math.ceil(bytes/1024)}KB`:`${(bytes/1024/1024).toFixed(1)}MB`}
     function updateTeacherDemoButtons(allowed){
       for(const id of Object.keys(teacherDemoSamples))document.getElementById(id).hidden=!allowed;
@@ -1615,7 +1664,9 @@
         const upload=await uploadDirectToDrive(session.uploadUrl,file,mime,(sent,total)=>{state.textContent=`강의 자료 업로드 중… ${Math.floor(sent/total*100)}%`},session.uploadSessionId);
         if(!upload.completed)await callDriveUpload('complete',{uploadSessionId:session.uploadSessionId,driveFileId:upload.driveFileId});
         recordAppAnalytics(mime.startsWith('video/')?'teacher_video_upload_queued':'teacher_lecture_upload_queued',mime.startsWith('video/')?'video=yes':`mime=${mime}`);
-        state.textContent='업로드 완료 · 분석 대기열에 등록했습니다. 분석 시작 시 내 자료의 상태가 바뀝니다.';toast('강의 자료 업로드 완료 · 분석 대기열에 등록했습니다.');titleInput.value='';document.getElementById('teacher-lecture-file').value='';state.title='';
+        toast('강의 자료 업로드 완료 · 분석 대기열에 등록했습니다.');titleInput.value='';const fileInput=document.getElementById('teacher-lecture-file');fileInput.value='';
+        fileInput.dispatchEvent(new Event('change',{bubbles:true}));
+        state.textContent='업로드 완료 · 분석 대기열에 등록했습니다. 분석 시작 시 내 자료의 상태가 바뀝니다.';
         await loadTeacherWorkspace();
       }catch(error){state.textContent=`업로드에 실패했습니다: ${error?.message||'잠시 후 다시 시도해 주세요.'}`;}
       finally{button.disabled=false}
@@ -1659,8 +1710,9 @@
       }
       const grouped=new Map(folderNames.map(folder=>[folder,[]]));for(const item of data){const folder=(item.folder_name||'기본 폴더').trim();if(!grouped.has(folder))grouped.set(folder,[]);grouped.get(folder).push(item)}
       const statusCopy={uploaded:['대기열 등록','대기열에 등록됐습니다. VESSL 분석 작업자가 가져가면 분석이 시작됩니다.'],processing:['분석 시작','작업자가 영상을 가져왔습니다. 영상 처리와 강의 내용 분석을 진행 중입니다.'],ready:['분석 완료',''],failed:['분석 실패','자동 분석에 실패했습니다. 분석 프로그램 로그를 확인해 주세요.']};
+      const managedFolders=new Set(folderNames);
       const expandedFolders=new Set(Array.from(host.querySelectorAll('.teacher-lecture-folder-group[open]'),group=>group.dataset.folder));
-      host.innerHTML=[...grouped.entries()].map(([folder,items])=>`<details class="teacher-lecture-folder-group" data-folder="${escapeHTML(folder)}"${expandedFolders.has(folder)?' open':''}><summary class="teacher-lecture-group-head"><strong>${escapeHTML(folder)}</strong><span class="teacher-lecture-group-count">${items.length}개 강의</span></summary><div class="teacher-lecture-group-list">${items.length?items.map(item=>{const [label,detail]=statusCopy[item.status]||statusCopy.uploaded;return `<div class="teacher-lecture-row" id="teacher-lecture-row-${escapeHTML(item.id)}"><div class="teacher-lecture-main"><div class="teacher-lecture-topline"><div class="teacher-lecture-title-line"><strong class="teacher-lecture-title">${escapeHTML(item.title)}</strong><button class="button quiet teacher-lecture-title-edit" type="button" data-lecture-action="edit" data-lecture-id="${escapeHTML(item.id)}">제목 수정</button><button class="button quiet teacher-lecture-delete" type="button" data-lecture-action="delete" data-lecture-id="${escapeHTML(item.id)}">강의 삭제</button></div><span class="pill">${label}</span></div>${detail?`<p class="teacher-lecture-progress">${detail}</p>`:''}<div class="teacher-lecture-meta"><span class="teacher-lecture-meta-label">원본 파일</span><span class="teacher-lecture-filename" title="${escapeHTML(item.original_filename)}">${escapeHTML(item.original_filename)}</span><time class="teacher-lecture-date">${new Date(item.created_at).toLocaleDateString('ko-KR')}</time></div></div></div>`}).join(''):'<p class="teacher-lecture-empty">등록된 강의가 없습니다.</p>'}</div></details>`).join('');
+      host.innerHTML=[...grouped.entries()].map(([folder,items])=>`<details class="teacher-lecture-folder-group" data-folder="${escapeHTML(folder)}"${expandedFolders.has(folder)?' open':''}><summary class="teacher-lecture-group-head"><strong>${escapeHTML(folder)}</strong><span class="teacher-lecture-group-tools">${managedFolders.has(folder)?'<button class="teacher-lecture-action" type="button" data-folder-action="rename" aria-label="폴더 이름 변경">이름 변경</button><button class="teacher-lecture-action delete" type="button" data-folder-action="delete">폴더 삭제</button>':''}<span class="teacher-lecture-group-count">${items.length}개 강의</span></span></summary><div class="teacher-lecture-group-list">${items.length?items.map(item=>{const [label,detail]=statusCopy[item.status]||statusCopy.uploaded;return `<div class="teacher-lecture-row" id="teacher-lecture-row-${escapeHTML(item.id)}"><div class="teacher-lecture-main"><div class="teacher-lecture-topline"><div class="teacher-lecture-title-line"><strong class="teacher-lecture-title">${escapeHTML(item.title)}</strong></div><div class="teacher-lecture-row-actions"><button class="teacher-lecture-action" type="button" data-lecture-action="edit" data-lecture-id="${escapeHTML(item.id)}">제목 수정</button><button class="teacher-lecture-action delete" type="button" data-lecture-action="delete" data-lecture-id="${escapeHTML(item.id)}">강의 삭제</button><span class="pill">${label}</span></div></div>${detail?`<p class="teacher-lecture-progress">${detail}</p>`:''}<div class="teacher-lecture-meta"><span class="teacher-lecture-meta-label">원본 파일</span><span class="teacher-lecture-filename" title="${escapeHTML(item.original_filename)}">${escapeHTML(item.original_filename)}</span><time class="teacher-lecture-date">${new Date(item.created_at).toLocaleDateString('ko-KR')}</time></div></div></div>`}).join(''):'<p class="teacher-lecture-empty">등록된 강의가 없습니다.</p>'}</div></details>`).join('');
       await refreshTeacherPreviewUsage(data);
       fillTeacherPreviewLectures(data);
       return data;
@@ -1767,7 +1819,7 @@
         if(error)throw new Error(data?.error||await functionErrorMessage(error,'답변 요청에 실패했습니다.'));
         if(data?.error||typeof data?.answer!=='string'||!data.answer.trim())throw new Error(data?.error||'답변을 받지 못했습니다.');
         const result=document.getElementById('teacher-preview-result');const content=document.getElementById('teacher-preview-answer');result.hidden=false;
-        await showGuidedAnswer(content,data.answer,async(stepIndex,step,difficulty)=>{
+        await showGuidedAnswer(content,data.answer,async(stepIndex,step)=>{
           let imagePath=null;
           try{
             if(file){
@@ -1776,7 +1828,7 @@
               if(error)throw error;
               imagePath=candidatePath;
             }
-            return await requestAnswerHelp({mode:'teacher_step_help',lectureId,questionText:text,imagePath,mimeType:mime,stepIndex,step,difficulty});
+            return await requestAnswerHelp({mode:'teacher_step_help',lectureId,questionText:text,imagePath,mimeType:mime,stepIndex,step});
           }finally{
             if(imagePath)await authClient.storage.from('question-images').remove([imagePath]).catch(()=>{});
             await refreshTeacherPreviewUsage();
@@ -1793,20 +1845,14 @@
       }
     }
     async function loadTeacherFolders(lectures=[]){
-      const host=document.getElementById('teacher-folder-list');
       const {data,error}=await authClient.from('teacher_lecture_folders').select('id,folder_name,created_at').order('folder_name',{ascending:true});
       if(error){
-        if(host)host.innerHTML='<p class="notice">폴더 관리 기능을 사용하려면 Supabase에 새 폴더 관리 마이그레이션을 적용해 주세요.</p>';
         return null;
       }
       const folders=data||[];const counts=new Map();
       for(const lecture of lectures||[]){const name=(lecture.folder_name||'기본 폴더').trim();counts.set(name,(counts.get(name)||0)+1)}
       const uploadSelect=document.getElementById('teacher-lecture-folder');
       if(uploadSelect){const previous=uploadSelect.value;uploadSelect.innerHTML=folders.length?folders.map(folder=>`<option value="${escapeHTML(folder.id)}" data-folder-name="${escapeHTML(folder.folder_name)}">${escapeHTML(folder.folder_name)} · 강의 ${counts.get(folder.folder_name)||0}개</option>`).join(''):'<option value="">먼저 폴더를 만들어 주세요</option>';if(folders.some(folder=>folder.id===previous))uploadSelect.value=previous}
-      if(host){
-        host.innerHTML=folders.length?folders.map(folder=>`<div class="teacher-folder-row"><div class="teacher-folder-info"><strong>${escapeHTML(folder.folder_name)}</strong><small>강의 ${counts.get(folder.folder_name)||0}개</small></div><div class="teacher-folder-actions"><button type="button" data-folder-action="rename" data-folder-name="${escapeHTML(folder.folder_name)}">이름 변경</button><button class="delete" type="button" data-folder-action="delete" data-folder-name="${escapeHTML(folder.folder_name)}">삭제</button></div></div>`).join(''):'<p class="notice">아직 폴더가 없습니다. 새 폴더를 만든 뒤 강의를 업로드해 주세요.</p>';
-        host.querySelectorAll('[data-folder-action]').forEach(button=>button.addEventListener('click',()=>manageTeacherFolder(button.dataset.folderAction,button.dataset.folderName)));
-      }
       const options=document.getElementById('teacher-folder-options');
       const available=folders;
       if(options)options.innerHTML=available.length?available.map((folder,index)=>`<label class="folder-access-option"><input type="checkbox" name="roster-folder" value="${escapeHTML(folder.folder_name)}" ${index===0?'checked':''}><span>${escapeHTML(folder.folder_name)} · 강의 ${counts.get(folder.folder_name)||0}개</span></label>`).join(''):'<p class="notice">먼저 강의 폴더를 만들어 주세요.</p>';
@@ -1886,6 +1932,12 @@
       const lectures=await loadTeacherLectures();if(!lectures)return;
       await loadTeacherFolders(lectures);
       await loadTeacherRoster();
+      const grid=document.querySelector('#teacher-dashboard.active .teacher-dashboard-grid');
+      if(grid&&window.matchMedia('(min-width:801px)').matches&&!grid.style.getPropertyValue('--teacher-row-heights')){
+        const rows=[grid.children[0],grid.children[2]];
+        const heights=rows.map(panel=>`${Math.ceil(panel.getBoundingClientRect().height)}px`);
+        grid.style.setProperty('--teacher-row-heights',heights.join(' '));
+      }
       await loadOperatorDriveStatus();
     }
     function startTeacherAnalysisRefresh(){
@@ -1901,7 +1953,34 @@
       const usage=document.getElementById('roster-usage');if(usage)usage.textContent=teacherIsAdmin?`${data?.length||0}명 · 제한 없음`:`${data?.length||0} / 1명`;
       const quota=document.getElementById('roster-quota');if(quota)quota.textContent=teacherIsAdmin?'관리자 계정 · 수강생 등록 제한 없음':'무료 이용 한도: 수강생 1명. 등록한 이메일과 같은 주소로 가입한 학생에게 선택한 폴더를 이용할 권한이 연결됩니다.';
       if(!data?.length){host.innerHTML='<p class="notice">등록된 수강생이 없습니다.</p>';return}
-      host.innerHTML=data.map(item=>`<div class="library-row"><span><strong>${escapeHTML(item.student_email)}</strong><small>이용 폴더: ${escapeHTML((item.folder_names||[]).join(', '))}</small></span><span class="pill">${item.student_id?'이용 중':'가입·인증 대기'}</span></div>`).join('');
+      const folders=[...document.querySelectorAll('#teacher-folder-options input[name="roster-folder"]')].map(input=>input.value);
+      host.innerHTML=data.map(item=>{
+        const selected=item.folder_names||[];
+        const options=folders.map(folder=>`<label class="folder-access-option"><input type="checkbox" value="${escapeHTML(folder)}" ${selected.includes(folder)?'checked':''}><span>${escapeHTML(folder)}</span></label>`).join('');
+        const editor=options?`<details class="teacher-roster-editor"><summary>이용 범위 수정</summary><form data-student-email="${escapeHTML(item.student_email)}"><div class="folder-access-list">${options}</div><button class="button primary" type="submit">변경 저장</button><p class="file-state" role="status"></p></form></details>`:'';
+        return `<div class="teacher-roster-entry"><div class="library-row"><span><strong>${escapeHTML(item.student_email)}</strong><small>이용 폴더: ${escapeHTML(selected.join(', '))}</small></span><span class="pill">${item.student_id?'이용 중':'가입·인증 대기'}</span></div>${editor}<p class="file-state" data-roster-update role="status" hidden></p></div>`;
+      }).join('');
+      host.querySelectorAll('form[data-student-email]').forEach(form=>form.addEventListener('submit',saveStudentAccess));
+    }
+    async function saveStudentAccess(event){
+      event.preventDefault();
+      const form=event.currentTarget;
+      const button=form.querySelector('button');
+      const status=form.querySelector('[role="status"]');
+      const folders=[...form.querySelectorAll('input:checked')].map(input=>input.value);
+      if(!folders.length){status.textContent='이용할 폴더를 하나 이상 선택해 주세요.';return}
+      if(button.disabled)return;
+      button.disabled=true;
+      status.textContent='저장 중…';
+      try{
+        const {error}=await authClient.rpc('register_student_by_email',{p_student_email:form.dataset.studentEmail,p_folder_names:folders});
+        if(error)throw error;
+        await loadTeacherRoster();
+        const saved=[...document.querySelectorAll('form[data-student-email]')].find(item=>item.dataset.studentEmail===form.dataset.studentEmail);
+        const feedback=saved?.closest('.teacher-roster-entry').querySelector('[data-roster-update]');
+        if(feedback){feedback.hidden=false;feedback.textContent='이용 범위를 변경했습니다.'}
+      }catch(error){status.textContent=error?.message||'이용 범위를 저장하지 못했습니다.'}
+      finally{button.disabled=false}
     }
     async function registerStudent(){
       const email=document.getElementById('roster-student-email').value.trim().toLowerCase();
@@ -1955,8 +2034,8 @@
       const result=document.getElementById('student-answer-result');const content=document.getElementById('student-answer-content');
       result.hidden=false;
       result.scrollIntoView({behavior:'smooth',block:'start'});
-      await showGuidedAnswer(content,answer,(stepIndex,_step,difficulty)=>
-        requestAnswerHelp({mode:'student_step_help',questionId,stepIndex,difficulty}));
+      await showGuidedAnswer(content,answer,(stepIndex)=>
+        requestAnswerHelp({mode:'student_step_help',questionId,stepIndex}));
     }
     function lockStudentQuestionInputs(locked){document.querySelectorAll('#student-question-form select,#student-question-form textarea,#student-question-form input').forEach(input=>input.disabled=locked)}
     async function retryStudentAnswer(state,button){

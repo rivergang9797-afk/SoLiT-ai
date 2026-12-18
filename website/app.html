@@ -10,6 +10,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4/dist/tus.min.js"></script>
   <script src="supabase-config.js"></script>
+  <script src="public-analytics.js"></script>
   <script>window.MathJax={tex:{inlineMath:[['\\(','\\)']]},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code']},startup:{typeset:false}};</script>
   <script defer src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js"></script>
   <style>
@@ -572,6 +573,11 @@
           <div class="panel library"><div class="panel-title"><div><h3>수강생 등록</h3><p>학생 이메일을 등록하고 이용할 강의 폴더를 지정합니다.</p></div><span class="pill" id="roster-usage">0 / 1명</span></div><p class="notice" id="roster-quota">무료 이용 한도: 수강생 1명. 등록한 이메일과 같은 주소로 가입한 학생에게 선택한 폴더를 이용할 권한이 연결됩니다.</p><label class="field-label" for="roster-student-email">학생 이메일</label><input class="field" id="roster-student-email" type="email" placeholder="student@example.com" autocomplete="off"><div class="field-label" style="margin-top:14px">이용 가능한 폴더</div><div class="folder-access-list" id="teacher-folder-options"><p class="notice">먼저 강의 폴더를 만들어 주세요.</p></div><button class="button primary" id="roster-register-button" type="button" onclick="registerStudent()">수강생 등록</button><p class="file-state" id="roster-status" role="status" aria-live="polite"></p></div>
           <div class="panel library"><div class="panel-title"><div><h3>수강생 관리</h3><p>수강생별로 이용할 강의 폴더를 변경합니다.</p></div></div><div id="teacher-roster-list"><p class="notice">등록된 수강생이 여기에 표시됩니다.</p></div></div>
         </div>
+        <div class="panel library teacher-drive-panel" id="system-health-panel" hidden>
+          <div class="panel-title"><div><h3>시스템 상태</h3><p>자동 점검 결과 · 관리자 전용</p></div><button class="button quiet" type="button" onclick="loadSystemHealth(true)">새로고침</button></div>
+          <p class="notice" id="system-health-summary" role="status">점검 결과를 불러오는 중입니다.</p>
+          <div id="system-health-list" style="display:grid;gap:8px"></div>
+        </div>
         <div class="panel library teacher-drive-panel" id="operator-drive-panel" hidden><div class="panel-title"><div><h3>SoLiT 공용 Google Drive</h3><p>운영자 계정의 Drive를 강의 자료 저장소로 연결합니다.</p></div><span class="pill" id="operator-drive-state">연결 확인 중</span></div><p class="file-state" id="operator-drive-email" aria-live="polite"></p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button class="button primary" id="operator-drive-connect" type="button" onclick="connectOperatorDrive()">공용 Drive 연결</button><button class="button quiet" id="operator-drive-disconnect" type="button" onclick="disconnectOperatorDrive()" hidden>연결 해제</button></div><p class="notice">운영자 계정 하나만 연결합니다. 강사와 학생은 Drive에 직접 접근하지 않고 SoLiT 안에서 권한에 따라 자료를 이용합니다.</p></div>
       </div>
     </section>
@@ -769,23 +775,8 @@
         return JSON.parse(sessionStorage.getItem(ATTRIBUTION_KEY)||'{}');
       }catch(_){return current}
     }
-    function analyticsPageUrl(){
-      const url=new URL(location.href);
-      ['access_token','refresh_token','code','token','token_hash','error_description'].forEach(key=>url.searchParams.delete(key));
-      const fragment=new URLSearchParams(url.hash.replace(/^#/,'').replace(/^\//,''));
-      if(['access_token','refresh_token','code','token','token_hash','error','error_description'].some(key=>fragment.has(key)))url.hash='';
-      return url.toString();
-    }
-    function analyticsReferrer(){
-      if(!document.referrer)return '';
-      try{
-        const url=new URL(document.referrer);
-        ['access_token','refresh_token','code','token','token_hash','error_description'].forEach(key=>url.searchParams.delete(key));
-        const fragment=new URLSearchParams(url.hash.replace(/^#/,'').replace(/^\//,''));
-        if(['access_token','refresh_token','code','token','token_hash','error','error_description'].some(key=>fragment.has(key)))url.hash='';
-        return url.toString();
-      }catch(_){return ''}
-    }
+    function analyticsPageUrl(){return window.SOLIT_PUBLIC_ANALYTICS.safeUrl(location.href,true);}
+    function analyticsReferrer(){return window.SOLIT_PUBLIC_ANALYTICS.safeUrl(document.referrer,false);}
     function recordAppAnalytics(eventName,section=''){
       let internal=false;try{internal=localStorage.getItem(INTERNAL_VISITOR_KEY)==='1'}catch(_){}
       if(internal||!window.jQuery||!ANALYTICS_SCRIPT_URL)return;
@@ -846,12 +837,85 @@
       'student-dashboard':{role:'student',login:'student-login'},
       'student-lecture':{role:'student',login:'student-login'}
     };
+    // Never display raw provider, database or network errors to customers.
+    const publicErrorMessages=new Set([
+  "일시적인 서비스 오류로 자료를 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+  "답변을 만들지 못했습니다. 잠시 후 다시 요청해 주세요.",
+  "테스트할 문제 파일을 다시 선택해 주세요.",
+  "문제 파일을 다시 선택해 주세요.",
+  "로그인 상태가 만료됐습니다. 다시 로그인해 주세요.",
+  "로그인 세션을 확인할 수 없습니다. 다시 로그인해 주세요.",
+  "로그인 후 다시 시도해 주세요.",
+  "로그인 정보가 만료됐습니다. 다시 로그인해 주세요.",
+  "이 작업을 수행할 계정 권한이 없습니다.",
+  "이 계정을 사용할 수 없습니다. 다시 로그인해 주세요.",
+  "이 계정은 강사 계정입니다. 해당 로그인 화면을 이용해 주세요.",
+  "이 계정은 학생 계정입니다. 해당 로그인 화면을 이용해 주세요.",
+  "계정 정보를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+  "강사 계정만 강의를 등록할 수 있습니다.",
+  "강사 계정만 강의 제목을 수정할 수 있습니다.",
+  "강의 제목은 1~160자로 입력해 주세요.",
+  "강의 폴더와 자료 파일을 확인해 주세요.",
+  "지원하지 않는 강의 자료 형식입니다.",
+  "자료 파일 크기를 확인할 수 없습니다.",
+  "강의 자료는 파일당 10 MiB까지 업로드할 수 있습니다.",
+  "강의 자료는 파일당 100 MiB까지 업로드할 수 있습니다.",
+  "강의 영상은 최대 120분까지 업로드할 수 있습니다.",
+  "영상 길이를 확인하지 못했습니다.",
+  "영상 길이를 읽지 못했습니다. 파일을 확인해 주세요.",
+  "선택한 폴더가 현재 강사 계정에 등록되어 있지 않습니다. 폴더를 다시 선택해 주세요.",
+  "업로드 세션이 만료됐습니다. 다시 업로드해 주세요.",
+  "업로드 세션이 만료됐거나 권한이 없습니다.",
+  "업로드가 취소됐습니다.",
+  "인터넷 연결을 확인하고 다시 업로드해 주세요.",
+  "강의 폴더가 삭제되어 업로드를 완료할 수 없습니다.",
+  "무료 강의 등록 한도(3개)를 모두 사용했습니다.",
+  "무료 수강생 등록 한도(1명)를 모두 사용했습니다.",
+  "이 강의의 무료 테스트 질문 한도(3회)를 모두 사용했습니다.",
+  "이 강의의 무료 질문 한도(3회)를 모두 사용했습니다.",
+  "강사 계정만 수강생을 등록할 수 있습니다.",
+  "학생 이메일을 확인해 주세요.",
+  "이용 권한을 줄 폴더를 하나 이상 선택해 주세요.",
+  "선택한 폴더 중 내 폴더가 아닌 항목이 있습니다.",
+  "해당 이메일은 학생 계정으로 등록할 수 없습니다.",
+  "강사 계정만 폴더를 만들 수 있습니다.",
+  "강사 계정만 폴더를 수정할 수 있습니다.",
+  "강사 계정만 폴더를 삭제할 수 있습니다.",
+  "폴더 이름은 1~100자로 입력해 주세요.",
+  "같은 이름의 폴더가 이미 있습니다.",
+  "폴더를 찾을 수 없습니다.",
+  "강의가 들어 있는 폴더입니다. 강의를 먼저 옮기거나 삭제해 주세요.",
+  "이 폴더만 이용하도록 등록된 수강생이 있습니다. 수강생 권한을 먼저 변경해 주세요.",
+  "수정할 강의를 찾을 수 없습니다.",
+  "분석이 완료된 본인 강의만 테스트할 수 있습니다.",
+  "강의 분석이 완료된 뒤 질문할 수 있습니다.",
+  "테스트할 강의를 선택해 주세요.",
+  "설명할 단계를 확인해 주세요.",
+  "설명할 단계가 없습니다.",
+  "질문 파일은 10MB 이하만 처리할 수 있습니다.",
+  "지원하지 않는 질문 파일 형식입니다.",
+  "문제 사진이나 질문 내용을 확인할 수 없습니다.",
+  "이 질문은 이미 처리 중이거나 답변이 완료됐습니다.",
+  "답변 생성이 아직 진행 중입니다. 잠시 기다린 뒤 다시 확인해 주세요.",
+  "이 강의를 이용할 권한이 없습니다.",
+  "답변이 완성되지 않아 저장하지 않았습니다. 잠시 후 다시 요청해 주세요.",
+  "질문할 강의를 확인할 수 없습니다.",
+  "질문을 찾을 수 없습니다.",
+  "이용 권한을 확인할 수 없습니다.",
+  "강사 계정만 자기 강의 테스트를 할 수 있습니다.",
+  "학생 계정만 강의 질문을 요청할 수 있습니다.",
+  "시연 자료를 불러오지 못했습니다.",
+  "관리자 계정에서만 시연 자료를 첨부할 수 있습니다."
+]);
+    function publicMessage(error,fallback='일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'){
+      const message=typeof error==='string'?error:error?.message;
+      return publicErrorMessages.has(message)?message:fallback;
+    }
     const authModes={teacher:'login',student:'login'};
     const authConfig=window.SOLIT_SUPABASE_CONFIG||{};
     const authConfigured=Boolean(window.supabase?.createClient&&authConfig.url?.startsWith('https://')&&authConfig.publishableKey&&!authConfig.url.includes('YOUR_')&&!authConfig.publishableKey.includes('YOUR_'));
     let authClient=null;
     let teacherIsAdmin=false;
-    const teacherDemoEmail='rivergang9797@yonsei.ac.kr';
     const lectureMediaMimes=new Set([
       'video/mp4','video/quicktime','video/webm',
       'audio/mpeg','audio/mp4','audio/wav','audio/ogg','audio/flac','audio/webm','audio/aac'
@@ -870,7 +934,7 @@
     let teacherPreviewUsage=new Map();
     let studentQuestionUsage=new Map();
     let studentReadyLectures=[];
-    if(authConfigured){try{authClient=window.supabase.createClient(authConfig.url,authConfig.publishableKey)}catch(error){console.error('Supabase client initialization failed:',error)}}
+    if(authConfigured){try{authClient=window.supabase.createClient(authConfig.url,authConfig.publishableKey)}catch(error){console.warn('로그인 서비스를 초기화하지 못했습니다.')}}
     function setHeaderAuthState(isLoggedIn){
       headerLoggedIn=isLoggedIn;
       const isDemo=document.getElementById('demo')?.classList.contains('active');
@@ -879,14 +943,23 @@
       document.getElementById('student-login-nav').hidden=!showLoginButtons;
       document.getElementById('topbar-logout').hidden=!isLoggedIn||isDemo;
     }
-    if(authClient)authClient.auth.onAuthStateChange((_event,session)=>setHeaderAuthState(Boolean(session)));
+    let lastAuthUserId=null;
+    if(authClient)authClient.auth.onAuthStateChange((_event,session)=>{
+      if(!session||session.user?.id!==lastAuthUserId){
+        teacherIsAdmin=false;updateTeacherDemoButtons(false);
+        for(const id of ['system-health-panel','operator-drive-panel'])document.getElementById(id).hidden=true;
+        document.getElementById('system-health-list').replaceChildren();
+        document.getElementById('operator-drive-email').textContent='';
+      }
+      lastAuthUserId=session?.user?.id||null;setHeaderAuthState(Boolean(session));
+    });
     async function logoutFromHeader(){
       const button=document.getElementById('topbar-logout');button.disabled=true;
       try{
         if(!authClient)throw new Error('로그인 설정을 확인해 주세요.');
         const {error}=await authClient.auth.signOut();if(error)throw error;
         setHeaderAuthState(false);window.location.assign('index.html');
-      }catch(error){toast(error?.message||'로그아웃에 실패했습니다. 다시 시도해 주세요.');button.disabled=false}
+      }catch(error){toast(publicMessage(error,'로그아웃에 실패했습니다. 다시 시도해 주세요.'));button.disabled=false}
     }
     function go(id){
       if(protectedPages[id]){guardedGo(id);return}
@@ -1151,7 +1224,7 @@
             explanations.append(supplement);
             await revealGeneratedAnswer(supplement,explanation);
             status.hidden=true;status.textContent='';
-          }catch(error){status.textContent=error?.message||'보충 설명을 받지 못했습니다. 다시 시도해 주세요.'}
+          }catch(error){status.textContent=publicMessage(error,'보충 설명을 받지 못했습니다. 다시 시도해 주세요.')}
           finally{next.disabled=false;help.disabled=false}
         });
       }
@@ -1165,7 +1238,7 @@
     }
     async function guardedGo(id){
       const gate=protectedPages[id];
-      if(!authClient){renderPage(gate.login);setAuthStatus(gate.role,'Supabase 설정이 필요합니다. 웹사이트 설정 후 로그인할 수 있습니다.','error');return}
+      if(!authClient){renderPage(gate.login);setAuthStatus(gate.role,'지금은 로그인 서비스를 이용할 수 없습니다. 잠시 후 다시 시도해 주세요.','error');return}
       const {data:{user},error}=await authClient.auth.getUser();
       if(error||!user){renderPage(gate.login);setAuthStatus(gate.role,'이 페이지는 로그인 후 이용할 수 있습니다.','error');return}
       const {data:profile,error:profileError}=await authClient.from('profiles').select('role').eq('id',user.id).single();
@@ -1221,7 +1294,7 @@
     async function submitAuth(event){
       event.preventDefault();const form=event.currentTarget,role=form.dataset.role,mode=authModes[role];
       if(!form.reportValidity())return;
-      if(!authClient){setAuthStatus(role,'Supabase 설정이 완료되지 않았습니다. website/supabase-config.js에 프로젝트 URL과 publishable key를 입력해 주세요.','error');return}
+      if(!authClient){setAuthStatus(role,'지금은 로그인 서비스를 이용할 수 없습니다. 잠시 후 다시 시도해 주세요.','error');return}
       const submit=form.querySelector('[type="submit"]');submit.disabled=true;setAuthStatus(role,mode==='signup'?'계정을 만들고 있습니다…':'로그인 중…');
       const email=form.querySelector(`#${role}-email`).value.trim();const password=form.querySelector(`#${role}-password`).value;
       try{
@@ -1246,15 +1319,15 @@
     function authMessage(message){
       if(/invalid login credentials/i.test(message))return '이메일 또는 비밀번호를 확인해 주세요.';
       if(/email not confirmed/i.test(message))return '이메일 인증이 아직 완료되지 않았습니다. 가입 메일의 링크를 누르거나 인증 메일을 다시 보내세요.';
-      if(/email address not authorized/i.test(message))return 'Supabase 기본 메일 발송은 프로젝트 팀 이메일 주소만 지원합니다. SMTP 설정이 필요합니다.';
+      if(/email address not authorized/i.test(message))return '지금은 인증 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.';
       if(/rate limit|too many requests/i.test(message))return '인증 메일 발송 한도에 도달했습니다. 잠시 후 다시 시도해 주세요.';
       if(/already registered|user already registered/i.test(message))return '이미 가입된 이메일입니다. 로그인해 주세요.';
       if(/password should be at least/i.test(message))return '비밀번호는 6자 이상 입력해 주세요.';
-      return message;
+      return publicMessage(message,'인증을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.');
     }
     async function continueAfterConfirmation(){
       const params=new URLSearchParams(location.search);const role=params.get('role')==='teacher'?'teacher':'student';
-      if(authClient){try{await authClient.auth.signOut()}catch(error){console.warn('Could not clear the confirmation session:',error)}}
+      if(authClient){try{await authClient.auth.signOut()}catch(error){console.warn('로그인 상태를 초기화하지 못했습니다.')}}
       go(`${role}-login`);
     }
     async function initializeRoute(){
@@ -1296,7 +1369,7 @@
     async function finishAuth(requestedRole){
       const {data:{user},error}=await authClient.auth.getUser();if(error||!user)throw error||new Error('로그인 계정을 확인하지 못했습니다.');
       const {data:profile,error:profileError}=await authClient.from('profiles').select('role').eq('id',user.id).single();
-      if(profileError||!profile)throw new Error('계정 프로필을 찾지 못했습니다. Supabase SQL 설정을 확인해 주세요.');
+      if(profileError||!profile)throw new Error('계정 정보를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.');
       if(profile.role!==requestedRole){await authClient.auth.signOut();throw new Error(`이 계정은 ${profile.role==='teacher'?'강사':'학생'} 계정입니다. 해당 로그인 화면을 이용해 주세요.`)}
       setAuthStatus(requestedRole,'로그인되었습니다.','success');renderPage(requestedRole==='teacher'?'teacher-dashboard':'student-dashboard');if(requestedRole==='teacher'){recordAppAnalytics('teacher_login_success','role=teacher');loadTeacherWorkspace();startTeacherAnalysisRefresh()}else loadStudentWorkspace();
     }
@@ -1538,8 +1611,8 @@
       try{
         const user=await currentUserForUpload('teacher');
         const {data:profile,error}=await authClient.from('profiles').select('is_admin').eq('id',user.id).maybeSingle();
-        if(error||!profile?.is_admin||user.email?.toLowerCase()!==teacherDemoEmail){
-          throw new Error('지정된 관리자 계정에서만 시연 자료를 첨부할 수 있습니다.');
+        if(error||!profile?.is_admin){
+          throw new Error('관리자 계정에서만 시연 자료를 첨부할 수 있습니다.');
         }
         const response=await fetch(sample.url);
         if(!response.ok||!response.headers.get('content-type')?.startsWith(sample.mime)){
@@ -1557,7 +1630,7 @@
         }
         input.dispatchEvent(new Event('change',{bubbles:true}));
         toast(`시연 자료를 첨부했습니다: ${sample.name}`);
-      }catch(error){toast(error?.message||'시연 자료를 첨부하지 못했습니다.')}
+      }catch(error){toast(publicMessage(error,'시연 자료를 첨부하지 못했습니다.'))}
       finally{button.disabled=false}
     }
     for(const [id,sample] of Object.entries(teacherDemoSamples)){
@@ -1602,9 +1675,9 @@
       return new Promise((resolve,reject)=>{
         const xhr=new XMLHttpRequest();xhr.open('PUT',url);xhr.setRequestHeader('Content-Type',mime);xhr.setRequestHeader('Content-Range',`bytes ${start}-${end-1}/${file.size}`);
         xhr.upload.onprogress=event=>onProgress(start+event.loaded,file.size);
-        xhr.onerror=()=>reject(new Error('Google Drive 연결이 끊겼습니다. 인터넷 연결을 확인하고 다시 업로드해 주세요.'));
+        xhr.onerror=()=>reject(new Error('인터넷 연결을 확인하고 다시 업로드해 주세요.'));
         xhr.onabort=()=>reject(new Error('업로드가 취소됐습니다.'));
-        xhr.onload=()=>{if(xhr.status===308){resolve({done:false})}else if(xhr.status===200||xhr.status===201){let result={};try{result=JSON.parse(xhr.responseText||'{}')}catch{};resolve({done:true,fileId:result.id})}else reject(new Error(`Google Drive 업로드에 실패했습니다. (${xhr.status})`))};
+        xhr.onload=()=>{if(xhr.status===308){resolve({done:false})}else if(xhr.status===200||xhr.status===201){let result={};try{result=JSON.parse(xhr.responseText||'{}')}catch{};resolve({done:true,fileId:result.id})}else reject(new Error('자료 업로드에 실패했습니다. 잠시 후 다시 시도해 주세요.'))};
         xhr.send(file.slice(start,end));
       });
     }
@@ -1668,15 +1741,16 @@
         fileInput.dispatchEvent(new Event('change',{bubbles:true}));
         state.textContent='업로드 완료 · 분석 대기열에 등록했습니다. 분석 시작 시 내 자료의 상태가 바뀝니다.';
         await loadTeacherWorkspace();
-      }catch(error){state.textContent=`업로드에 실패했습니다: ${error?.message||'잠시 후 다시 시도해 주세요.'}`;}
+      }catch(error){state.textContent=publicMessage(error,'자료를 업로드하지 못했습니다. 잠시 후 다시 시도해 주세요.');}
       finally{button.disabled=false}
     }
     async function loadTeacherLectures(){
       const host=document.getElementById('teacher-lecture-list');if(!host||!authClient)return;
       const {data:{user},error:userError}=await authClient.auth.getUser();
-      if(userError||!user){updateTeacherDemoButtons(false);return}
+      if(userError||!user){updateTeacherDemoButtons(false);teacherIsAdmin=false;loadSystemHealth();return}
       const {data:profile}=await authClient.from('profiles').select('is_admin').eq('id',user.id).maybeSingle();teacherIsAdmin=Boolean(profile?.is_admin);
-      updateTeacherDemoButtons(teacherIsAdmin&&user.email?.toLowerCase()===teacherDemoEmail);
+      loadSystemHealth();
+      updateTeacherDemoButtons(teacherIsAdmin);
       const [lectureResult,folderResult]=await Promise.all([
         authClient.from('lectures').select('id,title,folder_name,original_filename,status,created_at').eq('teacher_id',user.id).order('created_at',{ascending:false}),
         authClient.from('teacher_lecture_folders').select('folder_name').eq('teacher_id',user.id).order('folder_name',{ascending:true}),
@@ -1704,12 +1778,12 @@
       if(notice){
         if(processingCount&&queuedCount){notice.hidden=false;notice.textContent=`분석 중 ${processingCount}개 · 대기열 ${queuedCount}개입니다. 진행 상태는 약 20초마다 자동 갱신됩니다.`}
         else if(processingCount){notice.hidden=false;notice.textContent=`분석을 시작한 강의 ${processingCount}개가 영상 처리와 강의 내용 분석을 진행 중입니다. 진행 상태는 약 20초마다 자동 갱신됩니다.`}
-        else if(queuedCount){notice.hidden=false;notice.textContent=`대기열에 등록된 강의 ${queuedCount}개가 작업 시작을 기다리고 있습니다. VESSL 분석 워커가 실행되면 시작됩니다.`}
-        else if(failedCount){notice.hidden=false;notice.textContent=`분석에 실패한 강의가 ${failedCount}개 있습니다. 강의 상태와 분석 프로그램 로그를 확인해 주세요.`}
+        else if(queuedCount){notice.hidden=false;notice.textContent=`강의 ${queuedCount}개가 분석을 기다리고 있습니다.`}
+        else if(failedCount){notice.hidden=false;notice.textContent=`분석하지 못한 강의가 ${failedCount}개 있습니다. 문제가 지속되면 문의해 주세요.`}
         else{notice.hidden=true;notice.textContent=''}
       }
       const grouped=new Map(folderNames.map(folder=>[folder,[]]));for(const item of data){const folder=(item.folder_name||'기본 폴더').trim();if(!grouped.has(folder))grouped.set(folder,[]);grouped.get(folder).push(item)}
-      const statusCopy={uploaded:['대기열 등록','대기열에 등록됐습니다. VESSL 분석 작업자가 가져가면 분석이 시작됩니다.'],processing:['분석 시작','작업자가 영상을 가져왔습니다. 영상 처리와 강의 내용 분석을 진행 중입니다.'],ready:['분석 완료',''],failed:['분석 실패','자동 분석에 실패했습니다. 분석 프로그램 로그를 확인해 주세요.']};
+      const statusCopy={uploaded:['대기열 등록','분석이 시작될 때까지 기다려 주세요.'],processing:['분석 시작','강의 내용을 분석하고 있습니다.'],ready:['분석 완료',''],failed:['분석 실패','강의 분석을 완료하지 못했습니다. 문제가 지속되면 문의해 주세요.']};
       const managedFolders=new Set(folderNames);
       const expandedFolders=new Set(Array.from(host.querySelectorAll('.teacher-lecture-folder-group[open]'),group=>group.dataset.folder));
       host.innerHTML=[...grouped.entries()].map(([folder,items])=>`<details class="teacher-lecture-folder-group" data-folder="${escapeHTML(folder)}"${expandedFolders.has(folder)?' open':''}><summary class="teacher-lecture-group-head"><strong>${escapeHTML(folder)}</strong><span class="teacher-lecture-group-tools">${managedFolders.has(folder)?'<button class="teacher-lecture-action" type="button" data-folder-action="rename" aria-label="폴더 이름 변경">이름 변경</button><button class="teacher-lecture-action delete" type="button" data-folder-action="delete">폴더 삭제</button>':''}<span class="teacher-lecture-group-count">${items.length}개 강의</span></span></summary><div class="teacher-lecture-group-list">${items.length?items.map(item=>{const [label,detail]=statusCopy[item.status]||statusCopy.uploaded;return `<div class="teacher-lecture-row" id="teacher-lecture-row-${escapeHTML(item.id)}"><div class="teacher-lecture-main"><div class="teacher-lecture-topline"><div class="teacher-lecture-title-line"><strong class="teacher-lecture-title">${escapeHTML(item.title)}</strong></div><div class="teacher-lecture-row-actions"><button class="teacher-lecture-action" type="button" data-lecture-action="edit" data-lecture-id="${escapeHTML(item.id)}">제목 수정</button><button class="teacher-lecture-action delete" type="button" data-lecture-action="delete" data-lecture-id="${escapeHTML(item.id)}">강의 삭제</button><span class="pill">${label}</span></div></div>${detail?`<p class="teacher-lecture-progress">${detail}</p>`:''}<div class="teacher-lecture-meta"><span class="teacher-lecture-meta-label">원본 파일</span><span class="teacher-lecture-filename" title="${escapeHTML(item.original_filename)}">${escapeHTML(item.original_filename)}</span><time class="teacher-lecture-date">${new Date(item.created_at).toLocaleDateString('ko-KR')}</time></div></div></div>`}).join(''):'<p class="teacher-lecture-empty">등록된 강의가 없습니다.</p>'}</div></details>`).join('');
@@ -1722,7 +1796,7 @@
       const lectureId=button.dataset.lectureId;
       if(teacherLectureDeletes.has(lectureId))return;
       const title=row.dataset.originalTitle||row.querySelector('.teacher-lecture-title')?.textContent||'선택한 강의';
-      if(!confirm(`“${title}” 강의를 삭제할까요? 이 강의의 원본 파일과 분석 결과도 제거됩니다. Google Drive 원본은 휴지통으로 이동합니다.`))return;
+      if(!confirm(`“${title}” 강의를 삭제할까요? 이 강의의 원본 파일과 분석 결과도 제거됩니다.`))return;
       teacherLectureDeletes.add(lectureId);
       button.disabled=true;
       try{
@@ -1731,7 +1805,7 @@
         toast('강의를 삭제했습니다.');
         await loadTeacherWorkspace();
       }catch(error){
-        toast(error?.message||'강의를 삭제하지 못했습니다.');
+        toast(publicMessage(error,'강의를 삭제하지 못했습니다.'));
       }finally{
         teacherLectureDeletes.delete(lectureId);
         button.disabled=false;
@@ -1764,7 +1838,7 @@
         const {error}=await authClient.rpc('rename_teacher_lecture',{p_lecture_id:lectureId,p_title:title});if(error)throw error;
         toast('강의 제목을 수정했습니다.');await loadTeacherWorkspace();
       }catch(error){
-        if(errorLabel){errorLabel.textContent=`제목을 수정하지 못했습니다: ${error?.message||'잠시 후 다시 시도해 주세요.'}`;errorLabel.hidden=false}
+        if(errorLabel){errorLabel.textContent=`제목을 수정하지 못했습니다: ${publicMessage(error,'잠시 후 다시 시도해 주세요.')}`;errorLabel.hidden=false}
         save.disabled=false;save.textContent='저장';input?.focus();
       }
     }
@@ -1836,7 +1910,7 @@
           }
         });
         recordAppAnalytics('teacher_preview_answer_generated','source=lecture_profile');setTeacherPreviewButtonState('success','답변 생성 완료','아래에서 강의 내용이 어떻게 반영됐는지 확인해 보세요.');result.scrollIntoView({behavior:'smooth',block:'start'});
-      }catch(error){setTeacherPreviewButtonState('error','오류 발생 · 입력을 유지했습니다','답변을 만들지 못했습니다: '+(error?.message||'잠시 후 다시 시도해 주세요.'))}
+      }catch(error){setTeacherPreviewButtonState('error','오류 발생 · 입력을 유지했습니다',publicMessage(error,'답변을 만들지 못했습니다. 잠시 후 다시 시도해 주세요.'))}
       finally{
         if(temporaryPath)await authClient.storage.from('question-images').remove([temporaryPath]).catch(()=>{});
         await refreshTeacherPreviewUsage(teacherPreviewReadyLectures);
@@ -1874,33 +1948,34 @@
       const panel=document.getElementById('operator-drive-panel');const state=document.getElementById('operator-drive-state');const email=document.getElementById('operator-drive-email');
       const connect=document.getElementById('operator-drive-connect');const disconnect=document.getElementById('operator-drive-disconnect');
       if(!panel||!state||!authClient)return;
-      const params=new URLSearchParams(location.search);const callbackStatus=params.get('drive');const callbackMessage=params.get('drive_message');
+      const params=new URLSearchParams(location.search);const callbackStatus=params.get('drive');panel.hidden=true;email.textContent='';
       if(callbackStatus==='connected')email.textContent='Google Drive 계정을 연결했습니다.';
-      if(callbackStatus==='error')email.textContent=callbackMessage||'Google Drive 연결에 실패했습니다.';
+      if(callbackStatus==='error')email.textContent='Google Drive 연결에 실패했습니다. 다시 시도해 주세요.';
       if(callbackStatus){params.delete('drive');params.delete('drive_message');const cleanQuery=params.toString();history.replaceState(null,'',`${location.pathname}${cleanQuery?`?${cleanQuery}`:''}${location.hash}`)}
       state.textContent='연결 확인 중';connect.disabled=true;
       try{
+        const ownerAtStart=lastAuthUserId;
         const result=await callGoogleDriveFunction('status');
-        if(!result.isOperator){panel.hidden=true;return}
+        if(ownerAtStart!==lastAuthUserId||!result.isOperator){panel.hidden=true;return}
         panel.hidden=false;
         state.textContent=result.connected?'연결됨':'미연결';
         if(result.connected){email.textContent=`연결된 계정: ${result.email}`;disconnect.hidden=false;connect.textContent='Google 계정 다시 연결'}
         else{if(callbackStatus!=='error')email.textContent='아직 공용 Drive를 연결하지 않았습니다.';disconnect.hidden=true;connect.textContent='공용 Drive 연결'}
-      }catch(error){state.textContent='상태 확인 실패';email.textContent=error.message;disconnect.hidden=true}
+      }catch(error){state.textContent='상태 확인 실패';email.textContent=publicMessage(error,'연결 요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.');disconnect.hidden=true}
       finally{connect.disabled=false}
     }
     async function connectOperatorDrive(){
       const state=document.getElementById('operator-drive-state');const email=document.getElementById('operator-drive-email');const button=document.getElementById('operator-drive-connect');
       button.disabled=true;state.textContent='Google 인증으로 이동 중';email.textContent='';
       try{const result=await callGoogleDriveFunction('start');if(!result.authorizationUrl)throw new Error('Google 인증 주소를 받지 못했습니다.');window.location.assign(result.authorizationUrl)}
-      catch(error){state.textContent='연결 실패';email.textContent=error.message;button.disabled=false}
+      catch(error){state.textContent='연결 실패';email.textContent=publicMessage(error,'연결 요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.');button.disabled=false}
     }
     async function disconnectOperatorDrive(){
       const state=document.getElementById('operator-drive-state');const email=document.getElementById('operator-drive-email');const button=document.getElementById('operator-drive-disconnect');
       if(!confirm('SoLiT의 Google Drive 접근 권한을 해제할까요?'))return;
       button.disabled=true;state.textContent='연결 해제 중';
       try{await callGoogleDriveFunction('disconnect');state.textContent='미연결';email.textContent='Google Drive 연결을 해제했습니다.';button.hidden=true;const connect=document.getElementById('operator-drive-connect');connect.textContent='공용 Drive 연결'}
-      catch(error){state.textContent='해제 실패';email.textContent=error.message}
+      catch(error){state.textContent='해제 실패';email.textContent=publicMessage(error,'연결 요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.')}
       finally{button.disabled=false}
     }
     async function createTeacherFolder(){
@@ -1908,7 +1983,7 @@
       const name=input.value.trim();if(!name){status.textContent='새 폴더 이름을 입력해 주세요.';input.focus();return}
       button.disabled=true;status.textContent='폴더를 만들고 있습니다…';
       try{const {error}=await authClient.rpc('create_teacher_lecture_folder',{p_folder_name:name});if(error)throw error;input.value='';status.textContent='폴더를 만들었습니다.';await loadTeacherWorkspace()}
-      catch(error){status.textContent=`폴더를 만들지 못했습니다: ${error?.message||'잠시 후 다시 시도해 주세요.'}`}
+      catch(error){status.textContent=`폴더를 만들지 못했습니다: ${publicMessage(error,'잠시 후 다시 시도해 주세요.')}`}
       finally{button.disabled=false}
     }
     async function manageTeacherFolder(action,folderName){
@@ -1918,15 +1993,46 @@
         const trimmed=nextName.trim();if(!trimmed){status.textContent='폴더 이름을 입력해 주세요.';return}if(trimmed===folderName)return;
         status.textContent='폴더 이름을 변경하고 있습니다…';
         try{const {error}=await authClient.rpc('rename_teacher_lecture_folder',{p_old_name:folderName,p_new_name:trimmed});if(error)throw error;status.textContent='폴더 이름을 변경했습니다.';await loadTeacherWorkspace()}
-        catch(error){status.textContent=`폴더 이름을 변경하지 못했습니다: ${error?.message||'잠시 후 다시 시도해 주세요.'}`}
+        catch(error){status.textContent=`폴더 이름을 변경하지 못했습니다: ${publicMessage(error,'잠시 후 다시 시도해 주세요.')}`}
         return;
       }
       if(action==='delete'){
         if(!confirm(`‘${folderName}’ 폴더를 삭제할까요? 강의가 있거나 수강생의 유일한 이용 폴더로 지정된 경우 삭제할 수 없습니다.`))return;
         status.textContent='폴더를 삭제하고 있습니다…';
         try{const {error}=await authClient.rpc('delete_teacher_lecture_folder',{p_folder_name:folderName});if(error)throw error;status.textContent='폴더를 삭제했습니다.';await loadTeacherWorkspace()}
-        catch(error){status.textContent=`폴더를 삭제하지 못했습니다: ${error?.message||'잠시 후 다시 시도해 주세요.'}`}
+        catch(error){status.textContent=`폴더를 삭제하지 못했습니다: ${publicMessage(error,'잠시 후 다시 시도해 주세요.')}`}
       }
+    }
+    let lastSystemHealthRead=0;
+    async function loadSystemHealth(force=false){
+      const panel=document.getElementById('system-health-panel');
+      const host=document.getElementById('system-health-list');
+      const summary=document.getElementById('system-health-summary');
+      panel.hidden=!teacherIsAdmin; if(!teacherIsAdmin||!authClient){host.replaceChildren();lastSystemHealthRead=0;return}
+      if(!force&&Date.now()-lastSystemHealthRead<60000)return;lastSystemHealthRead=Date.now();
+      const labels={netlify:['웹사이트',15],database:['Supabase DB',15],auth:['Supabase Auth',15],edge:['답변 Edge Function',15],vessl:['VESSL Worker',15],queue:['강의 분석 대기열',15],drive:['Google Drive 인증·폴더',15],drive_roundtrip:['Drive 업로드·VESSL 다운로드',75],gemini:['Gemini · 질의응답',45],worker_gemini:['Gemini · 강의 분석',45],sheets:['Google Sheets',45]};
+      const states={operational:['정상','#15803d'],degraded:['주의','#b45309'],offline:['장애','#b91c1c'],unknown:['미확인','#64748b']};
+      try{
+        const ownerAtStart=lastAuthUserId;
+        const {data,error}=await authClient.from('solit_system_health').select('component,status,detail,checked_at');
+        if(error)throw error;
+        if(!teacherIsAdmin||ownerAtStart!==lastAuthUserId)return;
+        const rows=new Map((data||[]).map(row=>[row.component,row]));
+        let count=0;host.replaceChildren();
+        for(const [key,[label,minutes]] of Object.entries(labels)){
+          const item=rows.get(key),time=Date.parse(item?.checked_at||'');
+          const fresh=Number.isFinite(time)&&Date.now()-time<minutes*60000;
+          const state=fresh&&states[item.status]?item.status:'unknown';
+          if(state==='operational')count++;
+          const line=document.createElement('div');line.className='library-row';line.style.alignItems='center';
+          const info=document.createElement('div');info.style.flex='1';
+          const title=document.createElement('strong');title.textContent=label;
+          const detail=document.createElement('p');detail.className='notice';detail.style.margin='4px 0 0';detail.textContent=(fresh?item.detail:'최근 점검 결과 없음 또는 만료')+(Number.isFinite(time)?' · '+new Date(time).toLocaleString('ko-KR'):'');
+          const badge=document.createElement('span');badge.className='pill';badge.style.color=states[state][1];badge.textContent=states[state][0];
+          info.append(title,detail);line.append(info,badge);host.append(line);
+        }
+        summary.textContent=count===Object.keys(labels).length?'모든 점검 항목 정상':`정상 ${count} / ${Object.keys(labels).length}개 · 나머지 항목을 확인해 주세요.`;
+      }catch(_){summary.textContent='시스템 상태를 불러오지 못했습니다. DB migration 및 연결 상태를 확인해 주세요.';host.replaceChildren()}
     }
     async function loadTeacherWorkspace(){
       const lectures=await loadTeacherLectures();if(!lectures)return;
@@ -1949,7 +2055,7 @@
     async function loadTeacherRoster(){
       const host=document.getElementById('teacher-roster-list');if(!host||!authClient)return;
       const {data,error}=await authClient.from('teacher_students').select('student_email,student_id,folder_names,created_at').order('created_at',{ascending:false});
-      if(error){host.innerHTML='<p class="notice">수강생 목록을 불러오지 못했습니다. Supabase SQL 설정을 확인해 주세요.</p>';return}
+      if(error){host.innerHTML='<p class="notice">수강생 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</p>';return}
       const usage=document.getElementById('roster-usage');if(usage)usage.textContent=teacherIsAdmin?`${data?.length||0}명 · 제한 없음`:`${data?.length||0} / 1명`;
       const quota=document.getElementById('roster-quota');if(quota)quota.textContent=teacherIsAdmin?'관리자 계정 · 수강생 등록 제한 없음':'무료 이용 한도: 수강생 1명. 등록한 이메일과 같은 주소로 가입한 학생에게 선택한 폴더를 이용할 권한이 연결됩니다.';
       if(!data?.length){host.innerHTML='<p class="notice">등록된 수강생이 없습니다.</p>';return}
@@ -1979,7 +2085,7 @@
         const saved=[...document.querySelectorAll('form[data-student-email]')].find(item=>item.dataset.studentEmail===form.dataset.studentEmail);
         const feedback=saved?.closest('.teacher-roster-entry').querySelector('[data-roster-update]');
         if(feedback){feedback.hidden=false;feedback.textContent='이용 범위를 변경했습니다.'}
-      }catch(error){status.textContent=error?.message||'이용 범위를 저장하지 못했습니다.'}
+      }catch(error){status.textContent=publicMessage(error,'이용 범위를 저장하지 못했습니다.')}
       finally{button.disabled=false}
     }
     async function registerStudent(){
@@ -1993,7 +2099,7 @@
         const {error}=await authClient.rpc('register_student_by_email',{p_student_email:email,p_folder_names:folders});if(error)throw error;
         status.textContent='등록 완료 · 학생이 같은 이메일로 가입하고 인증한 뒤 로그인하면 지정된 폴더를 이용할 수 있습니다.';
         document.getElementById('roster-student-email').value='';await loadTeacherRoster();
-      }catch(error){status.textContent=`등록하지 못했습니다: ${error?.message||'잠시 후 다시 시도해 주세요.'}`}
+      }catch(error){status.textContent=`등록하지 못했습니다: ${publicMessage(error,'잠시 후 다시 시도해 주세요.')}`}
       finally{button.disabled=false}
     }
     async function loadStudentWorkspace(){
@@ -2007,7 +2113,7 @@
         const grouped=new Map();for(const item of lectures){const key=`${item.teacher_id}\u0000${item.folder_name||'기본 폴더'}`;if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(item)}
         if(host)host.innerHTML=[...grouped.entries()].map(([key,items])=>{const folder=key.split('\u0000')[1];return `<section class="student-folder"><div class="student-folder-title">${escapeHTML(folder)}</div>${items.map(item=>`<div class="library-row"><span><strong>${escapeHTML(item.title)}</strong><small>${item.status==='ready'?'강의 내용 분석 완료':item.status==='processing'?'강의 내용을 분석하고 있습니다':item.status==='failed'?'분석을 완료하지 못했습니다':'강의 분석 대기 중'}</small></span><span class="pill">${item.status==='ready'?'이용 가능':'준비 중'}</span></div>`).join('')}</section>`}).join('');
         fillStudentLectureOptions(lectures);
-      }catch(error){if(host)host.innerHTML=`<p class="notice">강의 목록을 불러오지 못했습니다: ${escapeHTML(error?.message||'Supabase 설정을 확인해 주세요.')}</p>`}
+      }catch(error){if(host)host.innerHTML=`<p class="notice">강의 목록을 불러오지 못했습니다: ${escapeHTML(publicMessage(error,'잠시 후 다시 시도해 주세요.'))}</p>`}
     }
     function fillStudentLectureOptions(lectures){
       const select=document.getElementById('student-question-lecture');if(!select)return;
@@ -2019,10 +2125,10 @@
         const response=error?.context;
         if(response&&typeof response.clone==='function'){
           const body=await response.clone().json();
-          if(typeof body?.error==='string'&&body.error.trim())return body.error;
+          if(typeof body?.error==='string'&&body.error.trim())return publicMessage(body.error,fallback);
         }
       }catch(_){}
-      return error?.message||fallback;
+      return publicMessage(error,fallback);
     }
     async function generateStudentAnswer(questionId){
       const {data,error}=await authClient.functions.invoke('answer-student-question',{body:{questionId}});
@@ -2048,7 +2154,7 @@
         if(stored?.status==='processing')throw new Error('답변 생성이 아직 진행 중입니다. 잠시 기다린 뒤 다시 확인해 주세요.');
         const answer=await generateStudentAnswer(retryStudentQuestionId);
         await displayStudentAnswer(answer,retryStudentQuestionId);recordAppAnalytics('student_answer_generated','source=lecture_profile');retryStudentQuestionId=null;document.getElementById('student-question-form').reset();lockStudentQuestionInputs(false);state.textContent='해설을 만들었습니다.';button.textContent='질문하고 해설 받기';
-      }catch(error){state.textContent=`질문은 저장됐지만 해설을 받지 못했습니다: ${error?.message||'잠시 후 다시 요청해 주세요.'}`;button.textContent='답변 다시 요청'}
+      }catch(error){state.textContent=`질문은 저장됐지만 해설을 받지 못했습니다: ${publicMessage(error,'잠시 후 다시 요청해 주세요.')}`;button.textContent='답변 다시 요청'}
       finally{button.disabled=false}
     }
     async function submitStudentQuestion(event){
@@ -2072,8 +2178,8 @@
         await displayStudentAnswer(answer,id);recordAppAnalytics('student_answer_generated','source=lecture_profile');retryStudentQuestionId=null;document.getElementById('student-question-form').reset();lockStudentQuestionInputs(false);state.textContent='해설을 만들었습니다.';button.textContent='질문하고 해설 받기';
       }catch(error){
         if(!rowSaved&&path)await authClient.storage.from('question-images').remove([path]).catch(()=>{});
-        if(rowSaved){state.textContent=`질문은 저장됐지만 해설을 받지 못했습니다: ${error?.message||'잠시 후 답변을 다시 요청해 주세요.'}`;button.textContent='답변 다시 요청'}
-        else state.textContent=`질문 저장에 실패했습니다: ${error?.message||'잠시 후 다시 시도해 주세요.'}`;
+        if(rowSaved){state.textContent=`질문은 저장됐지만 해설을 받지 못했습니다: ${publicMessage(error,'잠시 후 답변을 다시 요청해 주세요.')}`;button.textContent='답변 다시 요청'}
+        else state.textContent=`질문 저장에 실패했습니다: ${publicMessage(error,'잠시 후 다시 시도해 주세요.')}`;
       }finally{button.disabled=false}
     }
     function setQuestionMode(mode,button){if(mode==='teacher'){go('teacher-profile-coming-soon');return}document.querySelectorAll('.mode-switch button').forEach(item=>item.classList.remove('active'));button.classList.add('active')}

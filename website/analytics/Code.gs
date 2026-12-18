@@ -23,46 +23,35 @@ var VISITOR_SUMMARY_HEADERS = [
   'first_utm', 'last_utm', 'first_referrer', 'last_referrer', 'last_device'
 ];
 
+// Public webapp accepts only append requests to the three existing event tabs.
 function doGet(e) {
-  var action = e.parameter.action || '';
-  var tableName = e.parameter.table || '';
-  var db;
-  var table;
-  var result;
-
-  try {
-    db = SpreadsheetApp.openByUrl(SHEET_URL);
-    table = tableName ? db.getSheetByName(tableName) : null;
-
-    if (action !== 'read' && action !== 'insert' && action !== 'update' && action !== 'delete') {
-      result = { success: false, error: 'Unknown action.' };
-    } else if (!table) {
-      result = { success: false, error: 'Sheet not found: ' + tableName };
-    } else if (action === 'read') {
-      result = Read(e, table);
-    } else if (action === 'insert') {
-      result = Insert(e, table, db);
-    } else if (action === 'update') {
-      result = Update(e, table);
-    } else {
-      result = Delete(e, table);
-    }
-  } catch (error) {
-    result = { success: false, error: error.message };
+  var params = e.parameter || {};
+  var allowed = ['visitors', 'scroll_events', 'tab_final'];
+  if (params.action !== 'insert' || allowed.indexOf(params.table) === -1) {
+    return response().jsonp(e, {success:false,error:'요청을 처리하지 못했습니다.'});
   }
-
-  return response().jsonp(e, result);
-}
-
-function Read(request, table) {
-  var requestId = request.parameter.id || '';
-  return { success: true, data: _read(table, requestId) };
+  try {
+    var db = SpreadsheetApp.openByUrl(SHEET_URL);
+    var table = db.getSheetByName(params.table);
+    if (!table) throw new Error('Analytics table missing');
+    return response().jsonp(e, Insert(e, table, db));
+  } catch (error) {
+    console.error('Analytics insert failed: ' + error.message);
+    return response().jsonp(e, {success:false,error:'기록을 저장하지 못했습니다.'});
+  }
 }
 
 function Insert(request, table, db) {
   var data;
   try {
-    data = JSON.parse(request.parameter.data || '{}');
+    var raw = request.parameter.data || '{}';
+    if (raw.length > 20000) throw new Error('Analytics payload too large');
+    data = JSON.parse(raw);
+    if (!data || Array.isArray(data) || typeof data !== 'object' ||
+        typeof data.id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(data.id)) throw new Error('Invalid analytics record');
+    Object.keys(data).forEach(function(key) {
+      if (data[key] !== null && !['string','number','boolean'].includes(typeof data[key])) throw new Error('Invalid field');
+    });
     var headers = table.getRange(1, 1, 1, table.getLastColumn()).getValues()[0];
     table.appendRow(prepareRow(data, headers));
 
@@ -74,38 +63,11 @@ function Insert(request, table, db) {
         console.error('visitor_summary update failed: ' + summaryError.message);
       }
     }
-    return { success: true, data: data };
+    return { success: true };
   } catch (error) {
-    return { success: false, error: error.message };
+    console.error("Analytics record rejected: " + error.message);
+    return { success: false, error: "기록을 저장하지 못했습니다." };
   }
-}
-
-function Update(request, table) {
-  var requestId = String(request.parameter.id || '');
-  var data;
-  try {
-    data = JSON.parse(request.parameter.data || '{}');
-    var current = _read(table, requestId);
-    if (!current) return { success: false, error: 'Row not found.' };
-
-    var headers = table.getRange(1, 1, 1, table.getLastColumn()).getValues()[0];
-    headers.forEach(function (key, index) {
-      if (Object.prototype.hasOwnProperty.call(data, key)) {
-        table.getRange(current.row, index + 1).setValue(data[key]);
-      }
-    });
-    return { success: true, data: data };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-}
-
-function Delete(request, table) {
-  var requestId = String(request.parameter.id || '');
-  var current = _read(table, requestId);
-  if (!current) return { success: false, error: 'Row not found.' };
-  table.deleteRow(current.row);
-  return { success: true, data: current };
 }
 
 function response() {
@@ -126,24 +88,15 @@ function response() {
   };
 }
 
-function _read(sheet, id) {
-  var values = sheet.getDataRange().getValues();
-  if (!values.length) return id ? null : [];
-  var headers = values.shift();
-  var rows = values.map(function (row, index) {
-    var record = {};
-    headers.forEach(function (key, column) { record[key] = row[column]; });
-    record.row = index + 2;
-    return record;
-  });
-  if (!id) return rows;
-  var match = rows.find(function (record) { return String(record.id) === String(id); });
-  return match || null;
+// Prevent untrusted cell values from becoming executable spreadsheet formulas.
+function safeCell_(value) {
+  if (typeof value === 'string' && /^[\s]*[=+@-]/.test(value)) return "'" + value;
+  return value === null || value === undefined ? '' : value;
 }
 
 function prepareRow(data, headers) {
   return headers.map(function (key) {
-    return Object.prototype.hasOwnProperty.call(data, key) ? data[key] : '';
+    return Object.prototype.hasOwnProperty.call(data, key) ? safeCell_(data[key]) : '';
   });
 }
 
@@ -274,7 +227,7 @@ function upsertVisitorSummary_(db, sourceTable, data) {
       }
     }
     applyVisitorRecord_(current, sourceTable, data);
-    var output = [VISITOR_SUMMARY_HEADERS.map(function (key) { return current[key]; })];
+    var output = [VISITOR_SUMMARY_HEADERS.map(function (key) { return safeCell_(current[key]); })];
     if (rowNumber) sheet.getRange(rowNumber, 1, 1, VISITOR_SUMMARY_HEADERS.length).setValues(output);
     else sheet.appendRow(output[0]);
   } finally {
@@ -287,7 +240,7 @@ function upsertVisitorSummary_(db, sourceTable, data) {
 function rebuildVisitorSummary() {
   var db = SpreadsheetApp.openByUrl(SHEET_URL);
   var summary = ensureVisitorSummarySheet_(db);
-  var recordsById = {};
+  var recordsById = Object.create(null);
 
   ['visitors', 'scroll_events', 'tab_final'].forEach(function (sourceTable) {
     var source = db.getSheetByName(sourceTable);
@@ -305,10 +258,38 @@ function rebuildVisitorSummary() {
   });
 
   var output = Object.keys(recordsById).map(function (id) {
-    return VISITOR_SUMMARY_HEADERS.map(function (key) { return recordsById[id][key]; });
+    return VISITOR_SUMMARY_HEADERS.map(function (key) { return safeCell_(recordsById[id][key]); });
   });
   summary.clearContents();
   summary.getRange(1, 1, 1, VISITOR_SUMMARY_HEADERS.length).setValues([VISITOR_SUMMARY_HEADERS]);
   if (output.length) summary.getRange(2, 1, output.length, VISITOR_SUMMARY_HEADERS.length).setValues(output);
   summary.setFrozenRows(1);
+}
+
+// Separate authenticated health write. Never append to customer analytics tabs.
+// Set SOLIT_ANALYTICS_HEALTH_TOKEN in Apps Script project Script Properties.
+function doPost(e) {
+  var result = {success:false};
+  try {
+    var input = JSON.parse(e.postData.contents || '{}');
+    var token = PropertiesService.getScriptProperties().getProperty('SOLIT_ANALYTICS_HEALTH_TOKEN');
+    if (input.action === 'health' && token && input.token === token) {
+      var lock = LockService.getScriptLock();
+      if (!lock.tryLock(5000)) throw new Error('Health lock busy');
+      try {
+        var db = SpreadsheetApp.openByUrl(SHEET_URL);
+        if (!['visitors','scroll_events','tab_final'].every(function(name){return !!db.getSheetByName(name);})) {
+          throw new Error('Analytics tabs missing');
+        }
+        var sheet = db.getSheetByName('system_health') || db.insertSheet('system_health');
+        sheet.getRange('A1:B1').setValues([['last_probe','status']]);
+        var stamp = new Date().toISOString();
+        sheet.getRange('A2').setNumberFormat('@');
+        sheet.getRange('A2:B2').setValues([[stamp,'ok']]);
+        SpreadsheetApp.flush();
+        result.success = sheet.getRange('A2').getValue() === stamp;
+      } finally { lock.releaseLock(); }
+    }
+  } catch (_) { result.success = false; }
+  return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
 }

@@ -9,3 +9,7 @@ verify_jwt = false
 [functions.answer-student-question]
 # The function validates the caller's access token with Supabase Auth itself.
 verify_jwt = false
+
+[functions.system-health]
+# Scheduled requests use a separate shared secret; never expose it in a browser.
+verify_jwt = false

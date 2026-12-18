@@ -276,6 +276,7 @@
   .brand .brand-i{position:relative}
     .brand .brand-i::before{content:"";position:absolute;top:.22em;left:50%;width:.15em;height:.15em;border-radius:50%;background:#e88a44;transform:translateX(-50%)}
   </style>
+  <script src="public-analytics.js"></script>
 </head>
 <body>
   <header>
@@ -545,7 +546,7 @@
           return id;
         } catch (_) { return `${Date.now()}-${Math.random()}`; }
       })();
-      const payload = { id: getUVfromCookie(), session_id: sessionId, event: eventName, scroll_depth: '', section, landingUrl: location.href, utm: attributionLabel(), time_stamp: getTimeStamp() };
+      const payload = { id: getUVfromCookie(), session_id: sessionId, event: eventName, scroll_depth: '', section, landingUrl: window.SOLIT_PUBLIC_ANALYTICS.safeUrl(location.href,true), utm: attributionLabel(), time_stamp: getTimeStamp() };
       $.ajax({ url: SCRIPT_URL, dataType: 'jsonp', timeout: 10000, data: { action: 'insert', table: 'scroll_events', data: JSON.stringify(payload) }, error: () => console.warn('분석 이벤트 기록 응답을 확인하지 못했습니다:', eventName) });
     }
 
@@ -580,8 +581,8 @@
     async function recordVisit() {
       if (IS_INTERNAL_VISITOR || !SCRIPT_URL || !window.jQuery) return;
       const id = getUVfromCookie();
-      const landingUrl = window.location.href;
-      const referer = document.referrer;
+      const landingUrl = window.SOLIT_PUBLIC_ANALYTICS.safeUrl(location.href,true);
+      const referer = window.SOLIT_PUBLIC_ANALYTICS.safeUrl(document.referrer,false);
       const time_stamp = getTimeStamp();
       const utm = attributionLabel();
       const device = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ? 'mobile' : 'desktop';
@@ -663,7 +664,7 @@
         this.reset();
       } catch (error) {
         status.textContent = '신청을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.';
-        console.error('출시 알림 신청 오류:', error.message);
+        console.warn('출시 알림 신청을 완료하지 못했습니다.');
       } finally {
         loading.hidden = true;
         button.disabled = false;
@@ -701,7 +702,7 @@
           event: event,
           scroll_depth: depth,
           section: section || '',
-          landingUrl: window.location.href,
+          landingUrl: window.SOLIT_PUBLIC_ANALYTICS.safeUrl(location.href,true),
           utm: utm,
           time_stamp: getTimeStamp()
         };

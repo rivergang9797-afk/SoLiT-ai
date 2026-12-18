@@ -1,3 +1,4 @@
+import { publicUploadError } from "../_shared/public-errors.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -38,7 +39,8 @@ async function userFromRequest(request: Request) {
   const { data: { user }, error } = await client.auth.getUser();
   if (error || !user) throw new Error("로그인 세션을 확인할 수 없습니다.");
   const { data: profile, error: profileError } = await client.from("profiles").select("role").eq("id", user.id).single();
-  if (profileError || profile?.role !== "teacher") throw new Error("강사 계정만 강의 자료를 관리할 수 있습니다.");
+  if (profileError) throw new Error("Teacher profile lookup failed: " + profileError.code);
+  if (profile?.role !== "teacher") throw new Error("강사 계정만 강의 자료를 관리할 수 있습니다.");
   return { user, client };
 }
 async function decryptToken(ciphertext: string, ivText: string): Promise<string> {
@@ -271,8 +273,8 @@ Deno.serve(async (request: Request) => {
     if (body.action === "complete") return await completeUpload(request);
     return json({ error: "지원하지 않는 요청입니다." }, 400);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "요청을 처리하지 못했습니다.";
-    const status = message.includes("로그인") ? 401 : message.includes("권한") || message.includes("강사 계정") ? 403 : 400;
-    return json({ error: message }, status);
+    const result = publicUploadError(error);
+    console.error("Lecture upload request failed:", error instanceof Error ? error.message : "unknown");
+    return json({ error: result.message }, result.status);
   }
 });

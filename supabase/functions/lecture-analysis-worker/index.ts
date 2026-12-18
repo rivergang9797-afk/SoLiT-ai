@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { driveRoundtrip } from "../_shared/health-drive.ts";
 
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const DRIVE_API = "https://www.googleapis.com/drive/v3";
@@ -187,6 +188,26 @@ async function handleAction(request: Request) {
   const action = String(body.action || "");
   const workerId = String(body.workerId || "");
 
+  if (action === "health_drive_probe") {
+    const payload = String(body.payload || "");
+    if (!/^solit-health-[0-9a-f-]{36}$/.test(payload)) return json({error:"Invalid probe"},400);
+    try { return json({payload:await driveRoundtrip(service,payload)}); }
+    catch { return json({error:"Drive roundtrip failed"},502); }
+  }
+
+  if (action === "health_report") {
+    const component = String(body.component || "");
+    if (!["drive_roundtrip","worker_gemini"].includes(component)) return json({error:"Invalid component"},400);
+    const ok = body.ok === true;
+    const {error} = await service.from("solit_system_health").upsert({
+      component,status:ok?"operational":"offline",
+      detail:ok?"VESSL에서 실제 요청 및 응답 확인":"VESSL 테스트 요청 실패",
+      checked_at:new Date().toISOString()
+    },{onConflict:"component"});
+    if(error) return json({error:"Health report failed"},500);
+    return json({ok:true});
+  }
+
   if (action === "worker_presence") {
     if (!/^[0-9a-f-]{36}$/i.test(workerId) || body.workerType !== "vessl") {
       return json({ error: "VESSL 워커 정보가 올바르지 않습니다." }, 400);
@@ -273,8 +294,14 @@ async function handleAction(request: Request) {
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response(null, { status: 204 });
   if (request.method !== "POST") return json({ error: "요청 방식을 확인해 주세요." }, 405);
+  // Do not disclose missing worker secrets before authentication succeeds.
   try {
-    if (!await authorized(request)) return json({ error: "분석 프로그램 인증에 실패했습니다." }, 401);
+    if (!await authorized(request)) return json({ error: "요청 권한을 확인할 수 없습니다." }, 401);
+  } catch {
+    console.error("Analysis worker authentication configuration unavailable");
+    return json({ error: "요청을 처리하지 못했습니다." }, 503);
+  }
+  try {
     return await handleAction(request);
   } catch (error) {
     console.error("Lecture worker request failed:", error instanceof Error ? error.message : "unknown error");

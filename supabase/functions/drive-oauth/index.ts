@@ -1,3 +1,4 @@
+import { publicOAuthError } from "../_shared/public-errors.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -82,7 +83,7 @@ function appRedirect(status: "connected" | "error", message: string) {
 }
 async function startConnection(request: Request) {
   const user = await userFromRequest(request);
-  if (!isDriveOperator(user.id)) throw new Error("SoLiT 운영자 계정만 공용 Google Drive를 연결할 수 있습니다.");
+  if (!isDriveOperator(user.id)) throw new Error("이용 권한을 확인할 수 없습니다.");
   const state = base64Url(crypto.getRandomValues(new Uint8Array(32)));
   const stateHash = await sha256(state);
   const service = serviceClient();
@@ -109,7 +110,7 @@ async function startConnection(request: Request) {
 async function handleCallback(request: Request) {
   const url = new URL(request.url);
   const state = url.searchParams.get("state") || "";
-  if (!state) return redirect(appRedirect("error", "OAuth state가 없습니다. 다시 연결해 주세요."));
+  if (!state) return redirect(appRedirect("error", "연결 요청을 확인할 수 없습니다. 다시 시도해 주세요."));
   const service = serviceClient();
   const { data: operatorUserId, error: stateError } = await service.rpc(
     "consume_google_drive_oauth_state",
@@ -120,7 +121,7 @@ async function handleCallback(request: Request) {
   const googleError = url.searchParams.get("error");
   if (googleError) return redirect(appRedirect("error", googleError === "access_denied" ? "Google Drive 연결이 취소됐습니다." : "Google 인증을 완료하지 못했습니다."));
   const code = url.searchParams.get("code");
-  if (!code) return redirect(appRedirect("error", "Google 인증 코드를 받지 못했습니다."));
+  if (!code) return redirect(appRedirect("error", "연결 요청을 확인할 수 없습니다. 다시 시도해 주세요."));
 
   try {
     const tokenResponse = await fetch(GOOGLE_TOKEN_URL, {
@@ -163,7 +164,7 @@ async function handleCallback(request: Request) {
     return redirect(appRedirect("connected", ""));
   } catch (error) {
     console.error("Google Drive OAuth callback failed:", error instanceof Error ? error.message : "unknown error");
-    return redirect(appRedirect("error", error instanceof Error ? error.message : "Google Drive 연결에 실패했습니다."));
+    return redirect(appRedirect("error", "연결을 완료하지 못했습니다. 다시 시도해 주세요."));
   }
 }
 async function connectionAction(request: Request, action: string) {
@@ -176,7 +177,7 @@ async function connectionAction(request: Request, action: string) {
     if (error) throw new Error("Drive 연결 상태를 불러오지 못했습니다.");
     return json({ isOperator: true, connected: Boolean(data), email: data?.google_email || null, connectedAt: data?.connected_at || null });
   }
-  if (!isDriveOperator(user.id)) throw new Error("SoLiT 운영자 계정만 공용 Google Drive를 관리할 수 있습니다.");
+  if (!isDriveOperator(user.id)) throw new Error("이용 권한을 확인할 수 없습니다.");
   if (action === "disconnect") {
     const { data, error } = await service.from("solit_google_drive_connection")
       .select("refresh_token_ciphertext,refresh_token_iv").eq("singleton", true).maybeSingle();
@@ -209,8 +210,8 @@ Deno.serve(async (request: Request) => {
     if (body.action === "start") return await startConnection(request);
     return await connectionAction(request, String(body.action || ""));
   } catch (error) {
-    const message = error instanceof Error ? error.message : "요청을 처리하지 못했습니다.";
-    const status = message.includes("로그인") ? 401 : message.includes("운영자 계정") ? 403 : 500;
-    return json({ error: message }, status);
+    const result=publicOAuthError(error);
+    console.error("Drive connection request failed:",error instanceof Error?error.message:"unknown");
+    return json({error:result.message},result.status);
   }
 });

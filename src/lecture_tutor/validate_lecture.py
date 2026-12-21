@@ -70,7 +70,7 @@ def validate_lecture_profile(draft_path, transcript_path, frames_dir, output_pat
         ),
     ])
 
-    result = json.loads(generate_json(contents, PROFILE_VALIDATION_SCHEMA))
+    result = json.loads(generate_json(contents, PROFILE_VALIDATION_SCHEMA, stage="수학 검증"))
     corrected = result["corrected_profile"]
     corrected["lecture_id"] = draft.get("lecture_id", corrected.get("lecture_id", ""))
 

@@ -76,32 +76,8 @@ class AnalysisBroker:
                       "error": message[:1500]})
 
     def download(self, job, worker_id, destination):
-        total = int(job.get("size_bytes") or 0)
-        if total <= 0:
-            raise RuntimeError("영상 파일 크기 정보를 확인할 수 없습니다.")
-        chunk_size = 8 * 1024 * 1024
-        with destination.open("wb") as output:
-            for start in range(0, total, chunk_size):
-                end = min(start + chunk_size, total) - 1
-                with self.client.stream(
-                    "POST", self.endpoint,
-                    headers={"X-Analysis-Worker-Token": self.token,
-                             "X-Byte-Start": str(start), "X-Byte-End": str(end)},
-                    json={"action": "download", "jobId": job["job_id"], "workerId": worker_id},
-                    timeout=httpx.Timeout(300.0, connect=15.0, read=None),
-                ) as response:
-                    if response.status_code != 206:
-                        try:
-                            detail = response.json().get("error", "")
-                        except (ValueError, AttributeError):
-                            detail = ""
-                        raise RuntimeError(detail or f"영상 다운로드 실패 (HTTP {response.status_code})")
-                    received = 0
-                    for chunk in response.iter_bytes(1024 * 1024):
-                        output.write(chunk)
-                        received += len(chunk)
-                    if received != end - start + 1:
-                        raise RuntimeError("영상 다운로드 중 일부 데이터가 누락됐습니다.")
+        from src.lecture_worker.download import download_lecture
+        download_lecture(self, job, worker_id, destination)
 
 
 def transcribe_lecture_media(source):

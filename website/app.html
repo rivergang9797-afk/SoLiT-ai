@@ -2010,7 +2010,7 @@
       const summary=document.getElementById('system-health-summary');
       panel.hidden=!teacherIsAdmin; if(!teacherIsAdmin||!authClient){host.replaceChildren();lastSystemHealthRead=0;return}
       if(!force&&Date.now()-lastSystemHealthRead<60000)return;lastSystemHealthRead=Date.now();
-      const labels={netlify:['웹사이트',15],database:['Supabase DB',15],auth:['Supabase Auth',15],edge:['답변 Edge Function',15],worker:['강의 분석 워커',15],local:['로컬 워커',15],vessl:['VESSL 워커',15],worker_stt:['음성 전사 · STT',45],queue:['강의 분석 대기열',15],drive:['Google Drive 인증·폴더',15],drive_roundtrip:['Drive 업로드·워커 다운로드',75],gemini:['Gemini · 질의응답',45],worker_gemini:['Gemini · 강의 분석',45],sheets:['Google Sheets',45]};
+      const labels={netlify:['웹사이트',15],database:['Supabase DB',15],auth:['Supabase Auth',15],edge:['답변 Edge Function',15],worker:['강의 분석 워커',15],local:['로컬 워커',15],vessl:['VESSL 워커',15],worker_stt:['음성 전사 · STT',45],queue:['강의 분석 대기열',15],drive:['Google Drive 인증·폴더',15],drive_cleanup:['Drive 임시 권한 회수',30],drive_roundtrip:['Drive 업로드·워커 다운로드',75],gemini:['Gemini · 질의응답',45],worker_gemini:['Gemini · 강의 분석',45],sheets:['Google Sheets',45]};
       const states={operational:['정상','#15803d'],degraded:['주의','#b45309'],offline:['장애','#b91c1c'],unknown:['미확인','#64748b']};
       try{
         const ownerAtStart=lastAuthUserId;

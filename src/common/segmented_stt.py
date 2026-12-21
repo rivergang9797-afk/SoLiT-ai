@@ -8,18 +8,21 @@ import httpx
 
 
 class SegmentedSTT:
+    segment_seconds = 660
+    timeout = 180
+
     def request_segment(self, client, path, index):
         raise NotImplementedError
 
     def transcribe_file(self, video_path, include_timestamps=False, show_progress=False):
         lines = []
-        with tempfile.TemporaryDirectory() as folder, httpx.Client(timeout=180) as client:
+        with tempfile.TemporaryDirectory() as folder, httpx.Client(timeout=self.timeout) as client:
             root = Path(folder)
             # Match the Groq experiment's audio encoding.
             subprocess.run([
                 "ffmpeg", "-nostdin", "-v", "error", "-i", str(Path(video_path).resolve()),
                 "-map", "0:a:0", "-ac", "1", "-ar", "16000", "-c:a", "libmp3lame",
-                "-b:a", "64k", "-f", "segment", "-segment_time", "660",
+                "-b:a", "64k", "-f", "segment", "-segment_time", str(self.segment_seconds),
                 "-segment_list", "parts.csv", "-segment_list_type", "csv", "%04d.mp3",
             ], cwd=root, check=True)
             with (root / "parts.csv").open() as manifest:
@@ -27,9 +30,12 @@ class SegmentedSTT:
             for index, (name, start, _) in enumerate(parts, 1):
                 if show_progress:
                     print(f"{self.provider} Whisper Turbo · {index}/{len(parts)}", flush=True)
-                result = self.request_segment(client, root / name, index)
-                lines.extend(format_result(result, float(start), include_timestamps))
+                lines.extend(self.transcribe_part(client, root / name, index, float(start),
+                                                  include_timestamps))
         return "\n".join(lines)
+
+    def transcribe_part(self, client, path, index, offset, timestamps):
+        return format_result(self.request_segment(client, path, index), offset, timestamps)
 
 
 def format_result(result, offset, timestamps):

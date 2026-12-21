@@ -36,7 +36,7 @@ export async function checkDriveFolder({ token, root }: {token:string,root:strin
   if (folder.trashed || folder.mimeType !== "application/vnd.google-apps.folder" || !folder.capabilities?.canAddChildren)
     throw new Error("Drive 저장 폴더 또는 쓰기 권한 확인 실패");
 }
-export async function driveRoundtrip(service: any, payload: string) {
+export async function driveRoundtrip(service: any, payload: string, probe?: (token:string,id:string)=>Promise<void>) {
   const connection = await freshDriveConnection(service);
   await checkDriveFolder(connection);
   const headers = {Authorization:"Bearer "+connection.token};
@@ -48,12 +48,13 @@ export async function driveRoundtrip(service: any, payload: string) {
   try {
     const upload = await request("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id", {
       method:"POST", headers:{...headers,"Content-Type":"application/json","X-Upload-Content-Type":"text/plain","X-Upload-Content-Length":String(payload.length)},
-      body:JSON.stringify({id,name:"SoLiT-health-check-"+id,parents:[connection.root],mimeType:"text/plain",appProperties:{solitHealthProbe:"true"}})
+      body:JSON.stringify({id,name:"SoLiT-health-check-"+id,parents:[connection.root],mimeType:"text/plain",appProperties:{solitHealthProbe:"true", ...(probe ? {solitLectureId:id,solitTeacherId:id} : {})}})
     });
     const location = upload.headers.get("Location");
     if (!location || !location.startsWith("https://www.googleapis.com/upload/drive/v3/files?")) throw new Error("Drive 업로드 세션 생성 실패");
     const uploaded = await (await request(location,{method:"PUT",headers:{"Content-Type":"text/plain","Content-Range":`bytes 0-${payload.length-1}/${payload.length}`},body:payload})).json();
     if (uploaded.id !== id) throw new Error("Drive 테스트 파일 ID 불일치");
+    if (probe) await probe(connection.token,id);
     const media = await request(`${API}/files/${encodeURIComponent(id)}?alt=media`, {headers:{...headers,Range:`bytes=0-${payload.length-1}`}});
     if (media.status !== 206) throw new Error("Drive 범위 다운로드 실패");
     const result = await media.text();

@@ -50,7 +50,7 @@ def analyze_lecture(transcript_path, frames_dir, lecture_id, output_path, *, sou
         transcript_path, frames_dir, source_type=source_type, materials_dir=materials_dir,
     ))
 
-    profile = json.loads(generate_json(contents, LECTURE_PROFILE_SCHEMA))
+    profile = json.loads(generate_json(contents, LECTURE_PROFILE_SCHEMA, stage="프로필 생성"))
     profile["lecture_id"] = lecture_id
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(

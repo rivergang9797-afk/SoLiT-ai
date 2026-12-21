@@ -1,3 +1,4 @@
+import { grantStore, driveReader, readerConfig, ReaderError } from "../_shared/drive-reader.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { driveRoundtrip } from "../_shared/health-drive.ts";
 
@@ -188,6 +189,33 @@ async function handleAction(request: Request) {
   const action = String(body.action || "");
   const workerId = String(body.workerId || "");
 
+  const grants = grantStore(service);
+  const requireCleanup = async () => {
+    const {data,error} = await service.from("solit_system_health").select("status,checked_at")
+      .eq("component","drive_cleanup").maybeSingle();
+    if (error || data?.status!=="operational" || !(Date.parse(data.checked_at)>Date.now()-30*60000))
+      throw new ReaderError("cleanup_not_ready");
+  };
+  const reader = () => readerConfig(Deno.env.get("SOLIT_DRIVE_READER_EMAIL"),body.reader);
+  const denied = (err:unknown) => {
+    const reason = err instanceof ReaderError ? err.message : "drive_auth_or_transport_error";
+    console.warn("Drive reader operation failed",action,reason);
+    return json({direct:false,reason});
+  };
+  if (action === "drive_reader_probe") {
+    try {
+      const email = reader();
+      await requireCleanup();
+      const payload = "solit-health-" + crypto.randomUUID();
+      await driveRoundtrip(service,payload,async (token,id)=>{
+        const test = {id,teacher_id:id,drive_file_id:id,size_bytes:payload.length};
+        await driveReader(token,test,email,false,grants,payload);
+        await driveReader(token,test,email,true,grants,payload);
+      });
+      return json({direct:true});
+    } catch (err) { return denied(err); }
+  }
+
   if (action === "health_drive_probe") {
     const payload = String(body.payload || "");
     if (!/^solit-health-[0-9a-f-]{36}$/.test(payload)) return json({error:"Invalid probe"},400);
@@ -249,6 +277,24 @@ async function handleAction(request: Request) {
   const jobId = String(body.jobId || "");
   if (!/^[0-9a-f-]{36}$/i.test(jobId) || !/^[0-9a-f-]{36}$/i.test(workerId)) {
     return json({ error: "분석 작업 정보가 올바르지 않습니다." }, 400);
+  }
+
+  if (action === "drive_access" || action === "drive_release") {
+    const job = await getLockedJob(service, jobId, workerId);
+    let email:string;
+    try { email = reader(); } catch (err) { return denied(err); }
+    const {data:lecture,error} = await service.from("lectures")
+      .select("id,teacher_id,drive_file_id,storage_provider,size_bytes")
+      .eq("id",job.lecture_id).maybeSingle();
+    if (error || !lecture) return json({error:"Lecture unavailable"},404);
+    if (lecture.storage_provider !== "google_drive" || !lecture.drive_file_id)
+      return json({direct:false,reason:"not_drive_file"});
+    try {
+      if (action==="drive_access") await requireCleanup();
+      await driveReader(await driveAccessToken(service),lecture,email,action==="drive_release",
+                        grants,jobId+":"+workerId);
+      return json({direct:true,fileId:lecture.drive_file_id});
+    } catch (err) { return denied(err); }
   }
 
   if (action === "download") {

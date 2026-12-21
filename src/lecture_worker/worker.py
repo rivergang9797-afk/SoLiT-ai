@@ -46,17 +46,33 @@ class AnalysisBroker:
                 detail = response.json().get("error", "")
             except ValueError:
                 detail = ""
-            raise RuntimeError(detail or f"분석 서버 요청 실패 (HTTP {response.status_code})")
+            raise RuntimeError(f"HTTP {response.status_code}: {detail or '분석 서버 요청 실패'}")
         response.raise_for_status()
         return response.json() if response.content else None
 
     def worker_presence(self, worker_id, active=True):
         # Older brokers only accept VESSL presence. Keep local claims working during rollout.
-        try:
-            self.request({"action": "worker_presence", "workerId": worker_id,
-                          "workerType": "local", "active": active}, timeout=10)
-        except Exception:
-            print("로컬 워커 생존 상태 보고 실패", flush=True)
+        payload = {"action": "worker_presence", "workerId": worker_id,
+                   "workerType": "local", "active": active}
+        for attempt in range(2):
+            try:
+                self.request(payload, timeout=httpx.Timeout(20, connect=10))
+                if active and not getattr(self, "_presence_ok", False):
+                    print("로컬 워커 생존 신호 등록 성공", flush=True)
+                self._presence_ok = active
+                return
+            except httpx.TimeoutException as error:
+                if active and attempt == 0:
+                    print(f"생존 신호 시간 초과 ({type(error).__name__}) · 1회 재시도", flush=True)
+                    continue
+                reason = type(error).__name__
+            except RuntimeError as error:
+                reason = str(error)[:180]
+            except Exception as error:
+                reason = type(error).__name__
+            self._presence_ok = False
+            print(f"로컬 워커 생존 상태 보고 실패 · {reason}", flush=True)
+            return
 
     def claim(self, worker_id):
         self.worker_presence(worker_id)
@@ -78,32 +94,8 @@ class AnalysisBroker:
                       "error": message[:1500]})
 
     def download(self, job, worker_id, destination):
-        total = int(job.get("size_bytes") or 0)
-        if total <= 0:
-            raise RuntimeError("영상 파일 크기 정보를 확인할 수 없습니다.")
-        chunk_size = 8 * 1024 * 1024
-        with destination.open("wb") as output:
-            for start in range(0, total, chunk_size):
-                end = min(start + chunk_size, total) - 1
-                with self.client.stream(
-                    "POST", self.endpoint,
-                    headers={"X-Analysis-Worker-Token": self.token,
-                             "X-Byte-Start": str(start), "X-Byte-End": str(end)},
-                    json={"action": "download", "jobId": job["job_id"], "workerId": worker_id},
-                    timeout=httpx.Timeout(300.0, connect=15.0, read=None),
-                ) as response:
-                    if response.status_code != 206:
-                        try:
-                            detail = response.json().get("error", "")
-                        except (ValueError, AttributeError):
-                            detail = ""
-                        raise RuntimeError(detail or f"영상 다운로드 실패 (HTTP {response.status_code})")
-                    received = 0
-                    for chunk in response.iter_bytes(1024 * 1024):
-                        output.write(chunk)
-                        received += len(chunk)
-                    if received != end - start + 1:
-                        raise RuntimeError("영상 다운로드 중 일부 데이터가 누락됐습니다.")
+        from src.lecture_worker.download import download_lecture
+        download_lecture(self, job, worker_id, destination)
 
 
 def transcribe_lecture_media(source):

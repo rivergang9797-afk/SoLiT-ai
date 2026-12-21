@@ -1,6 +1,6 @@
 # Mac 강의 영상 자동 분석 프로그램
 
-이 프로그램은 강산님 Mac에서 백그라운드로 실행됩니다. 전용 중계 Edge Function을 통해 분석 대기열을 확인하고, 새 영상이 있으면 Drive 파일 ID나 Google 인증 정보를 받지 않은 채 영상 데이터만 Mac 임시 폴더로 내려받습니다. faster-whisper로 한국어 음성을 전사하고 ffmpeg로 판서 화면을 캡처한 뒤, 전사문과 캡처 화면을 Gemini에 보내 강의 프로필을 만들고 수학적으로 검토합니다. 결과 프로필 원문은 중계 함수가 Supabase 서버 전용 테이블에 저장합니다. 분석이 끝나면 Mac 임시 영상과 프레임은 자동 삭제됩니다.
+이 프로그램은 강산님 Mac에서 백그라운드로 실행됩니다. 전용 중계 Edge Function을 통해 분석 대기열을 확인하고, 전용 서비스 계정이 설정된 경우에만 승인된 Drive 파일을 직접 내려받습니다. 기본값은 Edge Function 중계입니다. 선택한 STT 공급자로 한국어 음성을 전사하고 ffmpeg로 판서 화면을 캡처한 뒤, 전사문과 캡처 화면을 Gemini에 보내 강의 프로필을 만들고 수학적으로 검토합니다. 결과 프로필 원문은 중계 함수가 Supabase 서버 전용 테이블에 저장합니다. 분석이 끝나면 Mac 임시 영상과 프레임은 자동 삭제됩니다.
 
 Mac이 꺼져 있거나 잠들어 있으면 분석은 대기열에 남습니다. Mac이 켜져 프로그램이 실행되면 이어서 처리합니다. 웹사이트 탭은 열어둘 필요가 없습니다.
 
@@ -10,7 +10,7 @@ Supabase Dashboard → SQL Editor에서 분석 대기열 마이그레이션을 �
 
 `supabase/migrations/20261130000400_lecture_auto_analysis.sql`
 
-그다음 `supabase/migrations/20261130000500_secure_lecture_worker_claim.sql`을 실행합니다. 이미 00400을 적용했다면 00500만 실행하면 됩니다. 이 변경으로 로컬 프로그램에는 Drive 파일 ID나 저장 경로가 전달되지 않습니다.
+그다음 `supabase/migrations/20261130000500_secure_lecture_worker_claim.sql`을 실행합니다. 이미 00400을 적용했다면 00500만 실행하면 됩니다. 작업 배정 응답에는 Drive 파일 ID와 저장 경로가 포함되지 않습니다.
 
 VESSL을 우선 처리하고 로컬을 대기 대안으로 쓰려면 `supabase/migrations/20261204000100_vessl_primary_local_fallback.sql`도 실행하고 아래 Edge Function 변경을 배포해야 합니다. VESSL 워커가 30초마다 생존 신호를 보내며, 신호가 2분 이상 끊겼을 때만 로컬 워커가 새 작업을 가져갑니다. VESSL이 작업 도중 종료되면 이미 잠긴 작업은 최대 10분의 작업 임대가 만료된 뒤 재시도됩니다.
 
@@ -38,7 +38,7 @@ openssl rand -hex 32
 
 ## 3. Mac 환경변수 준비
 
-프로젝트 최상위의 `.env` 파일에 아래 항목을 추가합니다. 분석 프로그램은 제한된 중계 함수만 호출합니다. Supabase 관리자 키와 Google/Drive 비밀값은 Mac에 넣지 않습니다.
+프로젝트 최상위의 `.env` 파일에 아래 항목을 추가합니다. Supabase 관리자 키와 운영자 Drive OAuth 비밀값은 Mac에 넣지 않습니다.
 
 ```dotenv
 SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
@@ -144,11 +144,14 @@ https://developers.cloudflare.com/workers-ai/get-started/rest-api/
 ```
 
 명시적으로 선택한 경우에만 음성을 Cloudflare로 전송합니다. 워커에서는 STT_PROVIDER=cloudflare로 선택합니다.
-비교 실험용으로 11분 단위로 분할하며 중단 후 재개 기능은 없습니다. 11분은 자체 설정값입니다.
+Cloudflare는 약 40분 단위로 전송합니다(인코딩 여유 1초 포함). 이는 자체 설정이며 공식 상한은 아닙니다.
+응답 읽기 제한은 360초입니다. HTTP 408/413/504/524 또는 읽기·쓰기 시간 초과 시 실패한 구간만 최대 11분으로 나눕니다.
+반복 실패 시 절반씩 줄이고 2분 이하에서는 중단합니다. 재요청은 사용량에 중복 반영될 수 있습니다.
+인증·할당량 오류에는 재분할하지 않습니다. 작업 종료 후 재개 기능은 없습니다.
 
 ### DeepInfra 전사 테스트
 
-.env에 DEEPINFRA_API_KEY를 설정합니다. Cloudflare와 동일하게 11분 단위 MP3로 분할해 전송합니다.
+.env에 DEEPINFRA_API_KEY를 설정합니다. 11분 단위 MP3로 분할해 전송합니다.
 
 ```sh
 .venv/bin/python -m src.common.stt data/lecture_tutor/lectures/test_first600.flac --provider deepinfra --timestamps --output data/lecture_tutor/transcripts/first600-deepinfra.txt
@@ -165,3 +168,30 @@ https://developers.cloudflare.com/workers-ai/get-started/rest-api/
 선택된 워커는 시작 또는 전환 후 STT(2초 무음)와 Gemini를 30분마다, Drive를 60분마다 실제 호출합니다.
 요청은 API 사용량에 포함될 수 있습니다. STT는 응답 형식을 확인하며 음성 인식 정확도는 평가하지 않습니다.
 점검 결과가 없거나 STT·Gemini 45분, Drive 75분이 지나면 미확인으로 경고합니다.
+
+### 선택 사항 · Drive 직접 다운로드
+
+1. Drive API가 활성화된 Google Cloud 프로젝트에서 전용 서비스 계정을 만듭니다. 프로젝트 역할과 도메인 전체 위임은 부여하지 않습니다. 원본 폴더를 공유하지 않습니다.
+2. 이 계정의 JSON 키를 저장소 밖에 보관하고 워커 사용자만 읽을 수 있도록 권한을 설정합니다. 예시는 macOS용입니다.
+   ```sh
+   chmod 600 "$HOME/.config/solit/drive-reader.json"
+   npx --yes supabase secrets set SOLIT_DRIVE_READER_EMAIL="$(.venv/bin/python -c 'import json,sys; print(json.load(open(sys.argv[1]))["client_email"])' "$HOME/.config/solit/drive-reader.json")" --project-ref cugdugfisicesidexszp
+   npx --yes supabase functions deploy lecture-analysis-worker --project-ref cugdugfisicesidexszp
+   ```
+3. 워커의 .env에 SOLIT_DRIVE_READER_KEY_FILE=/Users/mac/.config/solit/drive-reader.json 을 추가하고 재시작합니다. 다른 머신은 해당 머신의 절대 경로를 사용합니다.
+4. 작은 테스트 영상을 분석합니다. 로그에서 Google Drive 직접 경로로 다운로드가 끝나는지, 파일 권한이 회수됐는지 확인합니다. 기존 Drive 헬스체크는 운영자 OAuth 연결을 점검하므로 직접 경로 성공을 보장하지 않습니다.
+
+직접 경로는 강의와 강사 ID, 파일 크기를 확인한 뒤 전용 계정에 reader 권한을 부여하고 다운로드 직후 회수합니다. 같은 계정을 공유하는 워커는 권한이 열려 있는 동안 다른 작업 파일도 읽을 수 있으므로 신뢰하는 워커에만 설정합니다.
+외부 공유를 지원하지 않는 계정에서는 기존 중계로 전환합니다. 재전송 시 중계 전송량이 발생합니다.
+기능을 끄려면 워커의 SOLIT_DRIVE_READER_KEY_FILE 설정을 제거하고 재시작합니다.
+
+### 직접 다운로드 권한 회수 운영
+
+먼저 20261221000200_drive_reader_cleanup.sql을 적용하고 system-health를 배포합니다.
+GitHub Actions의 SoLiT System Health를 실행해 drive_cleanup 정상 기록을 확인한 뒤 lecture-analysis-worker를 배포합니다.
+python -m src.lecture_worker.download 명령은 임시 텍스트 파일에 권한을 부여하고 회수합니다.
+
+Google 자체 만료는 사용하지 않습니다. DB 등록 후에만 권한을 만들며, 생성 후 9분이 지난 미회수 권한은 system-health 실행마다 최대 10건씩 정리합니다.
+정리 실행이 지연되면 권한도 더 오래 남습니다. 점검 실패 또는 최근 30분 내 정상 기록이 없으면 신규 공유를 중단합니다.
+전용 계정에 수동으로 권한을 부여하지 마세요. 기존 공유나 변경된 권한은 자동 삭제하지 않습니다.
+정리 장애 시 solit_drive_reader_grants의 파일 및 계정을 확인하고 Google Drive에서 해당 직접 공유를 확인하세요.

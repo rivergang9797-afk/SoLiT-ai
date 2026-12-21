@@ -1,3 +1,4 @@
+import { cleanupReaders, grantStore } from "../_shared/drive-reader.ts";
 import { workerChecks } from "../_shared/worker-health.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { freshDriveConnection, checkDriveFolder } from "../_shared/health-drive.ts";
@@ -47,7 +48,16 @@ Deno.serve(async req=>{
     if(old.error) return json({error:"Health DB read failed"},503);
     const previous=new Map<string,Result>((old.data||[]).map((r:Result)=>[r.component,r]));
     const due=(key:string,minutes:number)=>stale(previous.get(key)?.checked_at,minutes);
+    const connection = freshDriveConnection(service);
     const checks:Promise<Result>[]=[
+      (async()=>{
+        try {
+          const count = await cleanupReaders((await connection).token,grantStore(service));
+          return make("drive_cleanup","operational",`Drive 잔여 권한 정리 완료 · ${count}건`);
+        } catch {
+          return make("drive_cleanup","degraded","Drive 권한 정리 실패 또는 미처리 항목 존재");
+        }
+      })(),
       probe("netlify",async()=>{
         const r=await http(env("SOLIT_APP_URL")||"https://solve-like-my-teacher.netlify.app");
         if(!r.ok||!(await r.text()).includes("SoLiT"))throw Error();
@@ -77,7 +87,7 @@ Deno.serve(async req=>{
       })(),
       (async()=>{
         let conn;
-        try {conn=await freshDriveConnection(service);}
+        try {conn=await connection;}
         catch {return make("drive","offline","OAuth 갱신 실패 또는 연결 정보 없음");}
         try {await checkDriveFolder(conn);return make("drive","operational","OAuth 갱신 및 저장 폴더 쓰기 권한 확인");}
         catch {return make("drive","degraded","OAuth 갱신 성공 · 저장 폴더 또는 권한 확인 실패");}

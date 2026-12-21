@@ -1,4 +1,5 @@
 """Prepare video, audio, image, or PDF evidence for lecture analysis."""
+from concurrent.futures import ThreadPoolExecutor
 import os
 import shutil
 import time
@@ -58,21 +59,35 @@ def prepare_lecture_source(root, lecture, download, transcribe):
         duration = video_duration_seconds(source)
         if duration > MAX_MEDIA_SECONDS:
             raise ValueError("영상과 음성은 최대 120분까지 분석할 수 있습니다.")
-        print(f"음성 전사 시작: {title}", flush=True)
         started = time.monotonic()
-        transcript = transcribe(source)
-        if not transcript.strip():
-            raise ValueError("자료에서 음성을 전사하지 못했습니다.")
-        print(f"음성 전사 완료 ({time.monotonic()-started:.1f}초): {title}", flush=True)
         if mime in VIDEO_EXTENSIONS:
-            started = time.monotonic()
-            frames = extract_board_frames(
-                source,
-                frames_dir,
-                max_frames=int(os.getenv("MAX_BOARD_FRAMES", "60")),
-                interval_seconds=int(os.getenv("BOARD_FRAME_INTERVAL_SECONDS", "120")),
-            )
-            print(f"판서 프레임 추출 완료 ({time.monotonic()-started:.1f}초): {len(frames)}장", flush=True)
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                frames = pool.submit(_extract_frames, source, frames_dir)
+                transcript = _transcribe(source, title, transcribe)
+                frames.result()
+            print(f"전사·판서 병렬 처리 완료 ({time.monotonic()-started:.1f}초)", flush=True)
+        else:
+            transcript = _transcribe(source, title, transcribe)
 
     transcript_path.write_text(transcript, encoding="utf-8")
     return transcript_path, frames_dir
+
+def _transcribe(source, title, transcribe):
+    print(f"음성 전사 시작: {title}", flush=True)
+    started = time.monotonic()
+    transcript = transcribe(source)
+    if not transcript.strip():
+        raise ValueError("자료에서 음성을 전사하지 못했습니다.")
+    print(f"음성 전사 완료 ({time.monotonic()-started:.1f}초): {title}", flush=True)
+    return transcript
+
+
+def _extract_frames(source, frames_dir):
+    started = time.monotonic()
+    mode = os.getenv("BOARD_FRAME_MODE", "seek")
+    frames = extract_board_frames(
+        source, frames_dir, mode=mode,
+        max_frames=int(os.getenv("MAX_BOARD_FRAMES", "60")),
+        interval_seconds=int(os.getenv("BOARD_FRAME_INTERVAL_SECONDS", "120")),
+    )
+    print(f"판서 프레임 추출 완료 ({time.monotonic()-started:.1f}초): {len(frames)}장", flush=True)

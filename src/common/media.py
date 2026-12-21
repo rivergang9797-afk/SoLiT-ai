@@ -2,6 +2,7 @@
 import argparse
 import json
 import shutil
+import tempfile
 import subprocess
 from pathlib import Path
 
@@ -21,7 +22,28 @@ def video_duration_seconds(video_path: Path) -> float:
     return float(json.loads(result.stdout)["format"]["duration"])
 
 
-def extract_board_frames(video_path, output_dir, max_frames=60, interval_seconds=120):
+def _seek_frames(video, output, times):
+    # Publish only after every seek succeeds so fallback cannot mix two sets.
+    with tempfile.TemporaryDirectory(dir=output) as scratch:
+        files = []
+        for i, seconds in enumerate(times, 1):
+            target = output / f"frame_{i:03d}_t{int(seconds):05d}s.jpg"
+            path = Path(scratch) / target.name
+            # Decode a short window and keep the last frame preceding the midpoint.
+            lead = min(1.0, seconds)
+            filters = f"fps=1/{2*lead}," if lead else ""
+            subprocess.run([
+                "ffmpeg", "-nostdin", "-v", "error", "-ss", str(seconds - lead), "-i", str(video),
+                "-vf", filters + "scale='min(1280,iw)':-2", "-frames:v", "1",
+                "-q:v", "3", "-n", str(path),
+            ], check=True)
+            if not path.exists() or not path.stat().st_size:
+                raise RuntimeError("지정 시점에서 판서를 추출하지 못했습니다.")
+            files.append((path, target))
+        return [path.rename(target) for path, target in files]
+
+
+def extract_board_frames(video_path, output_dir, max_frames=60, interval_seconds=120, *, mode="fps"):
     """Extract JPEG frames at a fixed interval, up to a safety cap."""
     video_path = Path(video_path)
     output_dir = Path(output_dir)
@@ -43,6 +65,15 @@ def extract_board_frames(video_path, output_dir, max_frames=60, interval_seconds
 
     duration = video_duration_seconds(video_path)
     interval = float(interval_seconds)
+    if mode not in ("seek", "fps"):
+        raise ValueError("판서 추출 방식은 seek 또는 fps여야 합니다.")
+    # FFmpeg's fps filter normally samples near the middle of each interval.
+    times = [(i + 0.5) * interval for i in range(min(max_frames, int(duration / interval + 0.5)))]
+    if mode == "seek" or not times:
+        try:
+            return _seek_frames(video_path, output_dir, times or [0])
+        except (subprocess.CalledProcessError, RuntimeError):
+            print("판서 탐색 실패 · 전체 디코딩으로 재시도", flush=True)
     subprocess.run(
         [
             "ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(video_path),
@@ -57,7 +88,7 @@ def extract_board_frames(video_path, output_dir, max_frames=60, interval_seconds
         raise RuntimeError("영상에서 프레임을 추출하지 못했습니다.")
     frames = []
     for index, raw_frame in enumerate(raw_frames):
-        seconds = min(int(index * interval), max(0, int(duration)))
+        seconds = min(int((index + 0.5) * interval), max(0, int(duration)))
         target = output_dir / f"frame_{index + 1:03d}_t{seconds:05d}s.jpg"
         raw_frame.rename(target)
         frames.append(target)
@@ -70,9 +101,10 @@ def main():
     parser.add_argument("--output-dir", required=True, help="프레임 저장 폴더")
     parser.add_argument("--max-frames", type=int, default=60, help="안전 상한")
     parser.add_argument("--interval-seconds", type=int, default=120)
+    parser.add_argument("--mode", choices=["seek", "fps"], default="fps")
     args = parser.parse_args()
     frames = extract_board_frames(
-        args.video, args.output_dir, args.max_frames, args.interval_seconds
+        args.video, args.output_dir, args.max_frames, args.interval_seconds, mode=args.mode
     )
     print(f"프레임 {len(frames)}개 저장: {args.output_dir}")
 

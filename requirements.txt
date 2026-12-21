@@ -4,3 +4,4 @@ httpx[socks]
 pypdf
 python-dotenv
 tqdm
+google-auth[requests]>=2.29,<3

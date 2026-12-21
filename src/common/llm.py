@@ -1,5 +1,6 @@
 """Shared Google GenAI client and request helpers."""
 import os
+import time
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -49,17 +50,33 @@ def generate_text(contents):
     return response.text.strip()
 
 
-def generate_json(contents, schema):
+def generate_json(contents, schema, *, stage=None):
     client = get_client()
-    response = client.models.generate_content(
-        model=get_model_name(),
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            response_schema=schema,
-            automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
-        ),
-        contents=contents,
-    )
+    model = get_model_name()
+    started = time.monotonic()
+    response = None
+    try:
+        response = client.models.generate_content(
+            model=model,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_schema=schema,
+                automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+            ),
+            contents=contents,
+        )
+    finally:
+        if stage:
+            usage = getattr(response, "usage_metadata", None)
+            fields = {"입력": "prompt_token_count", "캐시": "cached_content_token_count",
+                      "출력": "candidates_token_count", "사고": "thoughts_token_count",
+                      "전체": "total_token_count"}
+            counts = []
+            for label, key in fields.items():
+                value = getattr(usage, key, None)
+                counts.append(f"{label}={value if value is not None else '미제공'}")
+            print(f"Gemini {stage} · {model} · {time.monotonic()-started:.1f}초 · 토큰 "
+                  + " ".join(counts), flush=True)
     if not response.text or not response.text.strip():
         raise RuntimeError("모델 응답이 비어 있습니다.")
     return response.text

@@ -24,6 +24,11 @@ class HealthEvaluationTests(unittest.TestCase):
         rows.append({"component": "vessl", "status": "offline"})
         self.assertEqual(monitor.evaluate({"checks": rows}), [])
 
+    def test_untrusted_status_is_redacted(self):
+        rows = [{"component": key, "status": "operational"} for key in monitor.EXPECTED]
+        rows.append({"component": "worker", "status": "secret", "detail": "sensitive"})
+        self.assertEqual(monitor.evaluate({"checks": rows}), ["worker: invalid"])
+
     def test_unknown_is_not_healthy(self):
         rows = [{"component": key, "status": "unknown" if key == "sheets" else "operational"}
                 for key in monitor.EXPECTED]

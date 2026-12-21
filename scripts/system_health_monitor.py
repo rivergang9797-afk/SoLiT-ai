@@ -19,8 +19,13 @@ def request_json(url, method="GET", headers=None, data=None, timeout=90):
 def evaluate(payload):
     rows = {row["component"]: row for row in payload["checks"]}
     missing = EXPECTED - rows.keys()
-    problems = [f"{key}: {rows[key]['status']}" for key in sorted(EXPECTED & rows.keys())
-                if rows[key]["status"] != "operational"]
+    problems = []
+    for key in sorted(EXPECTED & rows.keys()):
+        status = rows[key].get("status")
+        if status != "operational":
+            if status not in ("offline", "degraded", "unknown"):
+                status = "invalid"
+            problems.append(f"{key}: {status}")
     return problems + [f"{key}: missing" for key in sorted(missing)]
 
 
@@ -79,7 +84,9 @@ def main():
     if problems:
         if previous is not True:
             notify("SoLiT 장애 감지\n" + "\n".join(problems))
-        print("One or more health checks failed. See the admin dashboard or private alert.")
+        # Only emit known component/status labels, never raw response data.
+        for problem in problems:
+            print(f"Health check failed · {problem}")
         return 1
     if previous is True:
         notify("SoLiT 장애 복구: 모든 Health Check 정상")

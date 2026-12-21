@@ -4,7 +4,7 @@ import os
 import sys
 from urllib.request import Request, urlopen
 
-EXPECTED = {"netlify", "database", "auth", "edge", "vessl", "queue", "drive",
+EXPECTED = {"netlify", "database", "auth", "edge", "worker", "worker_stt", "queue", "drive",
             "gemini", "sheets", "drive_roundtrip", "worker_gemini"}
 
 

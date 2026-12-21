@@ -16,8 +16,13 @@ class HealthEvaluationTests(unittest.TestCase):
 
     def test_missing_and_unhealthy(self):
         rows = [{"component": key, "status": "offline" if key == "drive" else "operational"}
-                for key in monitor.EXPECTED if key != "vessl"]
-        self.assertEqual(monitor.evaluate({"checks": rows}), ["drive: offline", "vessl: missing"])
+                for key in monitor.EXPECTED if key != "worker"]
+        self.assertEqual(monitor.evaluate({"checks": rows}), ["drive: offline", "worker: missing"])
+
+    def test_standby_offline(self):
+        rows = [{"component": k, "status": "operational"} for k in monitor.EXPECTED]
+        rows.append({"component": "vessl", "status": "offline"})
+        self.assertEqual(monitor.evaluate({"checks": rows}), [])
 
     def test_unknown_is_not_healthy(self):
         rows = [{"component": key, "status": "unknown" if key == "sheets" else "operational"}

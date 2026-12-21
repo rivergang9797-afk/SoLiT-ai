@@ -16,10 +16,12 @@ ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(ROOT / ".env")
 
 from src.lecture_worker.lecture_source import prepare_lecture_source
-from src.common.stt import STT
+from src.common.stt import create_stt
+from src.lecture_worker.health import run_health_checks
 from src.lecture_worker.profile_analysis import analyze_lecture_source
 
 _stt_model = None
+_stt_lock = threading.Lock()
 
 
 def required(name):
@@ -35,10 +37,10 @@ class AnalysisBroker:
         self.token = required("SOLIT_ANALYSIS_WORKER_TOKEN")
         self.client = httpx.Client(timeout=httpx.Timeout(60.0, connect=15.0))
 
-    def request(self, payload, extra_headers=None):
+    def request(self, payload, extra_headers=None, timeout=60):
         headers = {"X-Analysis-Worker-Token": self.token}
         headers.update(extra_headers or {})
-        response = self.client.post(self.endpoint, headers=headers, json=payload)
+        response = self.client.post(self.endpoint, headers=headers, json=payload, timeout=timeout)
         if response.is_error:
             try:
                 detail = response.json().get("error", "")
@@ -48,12 +50,24 @@ class AnalysisBroker:
         response.raise_for_status()
         return response.json() if response.content else None
 
+    def worker_presence(self, worker_id, active=True):
+        # Older brokers only accept VESSL presence. Keep local claims working during rollout.
+        try:
+            self.request({"action": "worker_presence", "workerId": worker_id,
+                          "workerType": "local", "active": active}, timeout=10)
+        except Exception:
+            print("로컬 워커 생존 상태 보고 실패", flush=True)
+
     def claim(self, worker_id):
+        self.worker_presence(worker_id)
         return self.request({"action": "claim", "workerId": worker_id,
                              "workerType": "local"}).get("job")
 
     def heartbeat(self, job_id, worker_id):
-        self.request({"action": "heartbeat", "jobId": job_id, "workerId": worker_id})
+        try:
+            self.request({"action": "heartbeat", "jobId": job_id, "workerId": worker_id})
+        finally:
+            self.worker_presence(worker_id)
 
     def complete(self, job_id, worker_id, profile, report):
         self.request({"action": "complete", "jobId": job_id, "workerId": worker_id,
@@ -94,12 +108,13 @@ class AnalysisBroker:
 
 def transcribe_lecture_media(source):
     global _stt_model
-    if _stt_model is None:
-        print(f"Whisper 모델 로딩: {os.getenv('WHISPER_MODEL', 'medium')}", flush=True)
-        _stt_model = STT(
-            model_name=os.getenv("WHISPER_MODEL", "medium"),
-            device="cpu", compute_type="int8",
-        )
+    with _stt_lock:
+        if _stt_model is None:
+            print(f"전사 방식: {os.getenv('STT_PROVIDER', 'local')}", flush=True)
+            _stt_model = create_stt(
+                model_name=os.getenv("WHISPER_MODEL", "medium"),
+                device="cpu", compute_type="int8",
+            )
     return _stt_model.transcribe_file(
         source, include_timestamps=True, show_progress=True
     )
@@ -203,6 +218,11 @@ def main():
     signal.signal(signal.SIGTERM, request_stop)
     signal.signal(signal.SIGINT, request_stop)
     print(f"SoLiT 강의 분석 프로그램 실행 중 · {poll_seconds}초마다 대기열 확인", flush=True)
+    health_thread = threading.Thread(
+        target=run_health_checks, daemon=True,
+        args=(stopping, AnalysisBroker, worker_id, "local", transcribe_lecture_media),
+    )
+    health_thread.start()
     while not stopping.is_set():
         try:
             if broker is None:
@@ -213,6 +233,8 @@ def main():
         except Exception as error:
             print(f"대기열 확인 오류: {type(error).__name__}: {error}", flush=True)
             stopping.wait(poll_seconds)
+    if broker is not None:
+        broker.worker_presence(worker_id, active=False)
     print("SoLiT 강의 분석 프로그램을 종료했습니다.", flush=True)
     lock_handle.close()
 

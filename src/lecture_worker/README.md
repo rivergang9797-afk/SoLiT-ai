@@ -121,3 +121,47 @@ cd /root/SoLiT-ai && bash scripts/start_vessl_worker.sh
 ```
 
 24시간 제한으로 분석 프로세스가 강제 종료되면 해당 강의는 처음부터 다시 분석될 수 있습니다. 서버 작업 잠금은 최대 10분 뒤 만료되며, 작업당 재시도 횟수는 3회입니다. 실패 상태가 된 작업은 원인을 수정한 뒤 대기열에 다시 넣어야 합니다.
+
+### Groq 전사 테스트
+
+기본값은 local입니다. .env에 GROQ_API_KEY를 설정한 뒤 아래 명령으로 한 파일의 음성만 Groq로 전송합니다.
+
+```sh
+.venv/bin/python -m src.common.stt "강의.mp4" --provider groq --timestamps --output data/groq-test.txt
+```
+
+기본 모델은 whisper-large-v3-turbo입니다. GROQ_STT_MODEL=whisper-large-v3로 변경할 수 있습니다.
+CLI는 25분 단위 전사본을 출력 경로 옆 .parts 디렉터리에 보관합니다. 429 발생 시 한도 회복 후 동일 명령으로 재개합니다. 테스트 종료 후 필요 없는 전사본과 .parts를 삭제하세요.
+워커 전체에 적용하려면 STT_PROVIDER=groq로 설정하고 재시작합니다. 워커는 작업 간 중간 결과를 저장하지 않으므로 긴 강의는 계정 한도를 확인한 뒤 적용하세요.
+
+### Cloudflare Workers AI 전사 테스트
+
+프로젝트 루트 .env에 CLOUDFLARE_ACCOUNT_ID와 CLOUDFLARE_API_TOKEN을 설정합니다.
+https://developers.cloudflare.com/workers-ai/get-started/rest-api/
+
+```sh
+.venv/bin/python -m src.common.stt data/lecture_tutor/lectures/test_first600.flac --provider cloudflare --timestamps --output data/lecture_tutor/transcripts/first600-cloudflare.txt
+```
+
+명시적으로 선택한 경우에만 음성을 Cloudflare로 전송합니다. 워커에서는 STT_PROVIDER=cloudflare로 선택합니다.
+비교 실험용으로 11분 단위로 분할하며 중단 후 재개 기능은 없습니다. 11분은 자체 설정값입니다.
+
+### DeepInfra 전사 테스트
+
+.env에 DEEPINFRA_API_KEY를 설정합니다. Cloudflare와 동일하게 11분 단위 MP3로 분할해 전송합니다.
+
+```sh
+.venv/bin/python -m src.common.stt data/lecture_tutor/lectures/test_first600.flac --provider deepinfra --timestamps --output data/lecture_tutor/transcripts/first600-deepinfra.txt
+```
+
+### 워커 상태 점검
+
+1. Supabase에 `20261221000100_worker_health.sql`을 적용하고 `lecture-analysis-worker`, `system-health`를 순서대로 배포합니다.
+2. 로컬 및 VESSL 워커를 새 코드로 재시작하고 관리자 화면을 배포합니다. 각 환경에 STT_PROVIDER와 인증 정보를 따로 설정합니다.
+3. GitHub Actions에서 SoLiT System Health를 수동 실행하거나 다음 예약 실행을 기다립니다.
+
+대기열 조회 및 작업 임대 갱신 시 생존 신호를 보냅니다. POLL_SECONDS는 120초보다 짧게 유지합니다(기본 30초).
+최근 2분 안에 신호가 있는 VESSL을 우선하며 없으면 로컬을 선택합니다. 개별 미접속은 참고용입니다.
+선택된 워커는 시작 또는 전환 후 STT(2초 무음)와 Gemini를 30분마다, Drive를 60분마다 실제 호출합니다.
+요청은 API 사용량에 포함될 수 있습니다. STT는 응답 형식을 확인하며 음성 인식 정확도는 평가하지 않습니다.
+점검 결과가 없거나 STT·Gemini 45분, Drive 75분이 지나면 미확인으로 경고합니다.

@@ -1,3 +1,4 @@
+import { workerChecks } from "../_shared/worker-health.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { freshDriveConnection, checkDriveFolder } from "../_shared/health-drive.ts";
 
@@ -66,11 +67,6 @@ Deno.serve(async req=>{
         return "답변 함수 진입 및 인증 거부 정상";
       }),
       (async()=>{
-        const {data,error}=await service.from("solit_analysis_worker_presence").select("last_seen").eq("worker_type","vessl").order("last_seen",{ascending:false}).limit(1).maybeSingle();
-        if(error)return make("vessl","unknown","Worker 상태 조회 실패");
-        return make("vessl",stale(data?.last_seen,3)?"offline":"operational",stale(data?.last_seen,3)?"3분 이내 생존 신호 없음":"최근 생존 신호 확인");
-      })(),
-      (async()=>{
         const query=()=>service.from("solit_lecture_analysis_jobs").select("id",{head:true,count:"exact"});
         const [queued,expired,oldQueue]=await Promise.all([
           query().eq("status","queued"),query().eq("status","processing").lt("locked_until",now()),
@@ -99,19 +95,15 @@ Deno.serve(async req=>{
         return make("sheets","operational","시트 접근 및 테스트 쓰기 확인");
       }catch{return make("sheets","offline","Apps Script health 응답 실패");}
     })());
-    const results=await Promise.all(checks);
+    const {data:workers,error:presenceError}=await service.from("solit_analysis_worker_presence")
+      .select("worker_type,last_seen,drive_roundtrip,worker_gemini,worker_stt")
+      .gt("last_seen",new Date(Date.now()-2*MINUTE).toISOString());
+    const results=[...await Promise.all(checks), ...workerChecks(presenceError ? null : workers)];
     const {error}=await service.from("solit_system_health").upsert(results,{onConflict:"component"});
     if(error)return json({error:"Health DB write failed"},503);
     const {data,error:readError}=await service.from("solit_system_health").select("*");
     if(readError)return json({error:"Health DB read failed"},503);
     const output:Result[]=data||[];
-    for(const [key,minutes] of [["drive_roundtrip",75],["worker_gemini",45]] as const){
-      const i=output.findIndex(r=>r.component===key);
-      if(i<0||stale(output[i].checked_at,minutes)){
-        const missing=make(key,"unknown","Worker 점검 결과 없음 또는 오래됨");
-        if(i<0)output.push(missing);else output[i]=missing;
-      }
-    }
     return json({checks:output});
   } catch {return json({error:"Health check failed"},503);}
 });

@@ -17,10 +17,12 @@ ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(ROOT / ".env")
 
 from src.lecture_worker.lecture_source import prepare_lecture_source
-from src.common.stt import STT
+from src.common.stt import create_stt
+from src.lecture_worker.health import run_health_checks
 from src.lecture_worker.profile_analysis import analyze_lecture_source
 
 _stt_model = None
+_stt_lock = threading.Lock()
 
 
 def required(name):
@@ -104,21 +106,19 @@ class AnalysisBroker:
 
 def transcribe_lecture_media(source):
     global _stt_model
-    if _stt_model is None:
-        model_name = os.getenv("WHISPER_MODEL", "medium")
-        device = os.getenv("WHISPER_DEVICE", "cpu")
-        compute_type = os.getenv(
-            "WHISPER_COMPUTE_TYPE", "float16" if device == "cuda" else "int8"
-        )
-        print(
-            f"Whisper 모델 로딩: {model_name} · device={device} · compute={compute_type}",
-            flush=True,
-        )
-        _stt_model = STT(
-            model_name=model_name,
-            device=device,
-            compute_type=compute_type,
-        )
+    with _stt_lock:
+        if _stt_model is None:
+            model_name = os.getenv("WHISPER_MODEL", "medium")
+            device = os.getenv("WHISPER_DEVICE", "cpu")
+            compute_type = os.getenv(
+                "WHISPER_COMPUTE_TYPE", "float16" if device == "cuda" else "int8"
+            )
+            print(f"전사 방식: {os.getenv('STT_PROVIDER', 'local')}", flush=True)
+            _stt_model = create_stt(
+                model_name=model_name,
+                device=device,
+                compute_type=compute_type,
+            )
     return _stt_model.transcribe_file(
         source, include_timestamps=True, show_progress=True
     )
@@ -223,54 +223,6 @@ def process_one(broker, worker_id):
     return True
 
 
-def run_health_checks(stopping):
-    """Independent probe loop; never block the lecture queue or consume a user slot."""
-    next_drive = next_gemini = 0.0
-    while not stopping.is_set():
-        broker = None
-        try:
-            broker = AnalysisBroker()
-            for component, due in (("drive_roundtrip", next_drive), ("worker_gemini", next_gemini)):
-                if stopping.is_set() or time.monotonic() < due:
-                    continue
-                ok = False
-                try:
-                    if component == "drive_roundtrip":
-                        payload = "solit-health-" + str(uuid.uuid4())
-                        result = broker.request({"action": "health_drive_probe", "payload": payload}, timeout=115)
-                        ok = result.get("payload") == payload
-                    else:
-                        from urllib.parse import quote
-                        model = quote(os.getenv("GEMINI_MODEL", "gemini-3.6-flash"), safe="")
-                        response = broker.client.post(
-                            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                            headers={"x-goog-api-key": required("GEMINI_API_KEY")},
-                            json={"contents": [{"parts": [{"text": "Reply only with OK."}]}],
-                                  "generationConfig": {"maxOutputTokens": 256, "temperature": 0}},
-                            timeout=20,
-                        )
-                        response.raise_for_status()
-                        parts = response.json()["candidates"][0]["content"]["parts"]
-                        ok = any(p.get("text", "").strip() and not p.get("thought") for p in parts)
-                except Exception:
-                    print(f"Health check failed: {component}", flush=True)
-                if component == "drive_roundtrip":
-                    next_drive = time.monotonic() + 3600
-                else:
-                    next_gemini = time.monotonic() + 1800
-                # Do not repeat an expensive probe every minute if only reporting fails.
-                try:
-                    broker.request({"action": "health_report", "component": component, "ok": ok})
-                except Exception:
-                    print(f"Health check reporting failed: {component}", flush=True)
-        except Exception:
-            print("Health check reporting failed", flush=True)
-        finally:
-            if broker is not None:
-                broker.client.close()
-        stopping.wait(60)
-
-
 def main():
     lock_handle = acquire_worker_lock()
     worker_id = str(uuid.uuid4())
@@ -287,7 +239,10 @@ def main():
     signal.signal(signal.SIGTERM, request_stop)
     signal.signal(signal.SIGINT, request_stop)
     print(f"SoLiT 강의 분석 프로그램 실행 중 · {poll_seconds}초마다 대기열 확인", flush=True)
-    health_thread = threading.Thread(target=run_health_checks, args=(stopping,), daemon=True)
+    health_thread = threading.Thread(
+        target=run_health_checks, daemon=True,
+        args=(stopping, AnalysisBroker, worker_id, "vessl", transcribe_lecture_media),
+    )
     health_thread.start()
     while not stopping.is_set():
         try:

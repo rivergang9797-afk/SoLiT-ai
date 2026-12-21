@@ -195,36 +195,42 @@ async function handleAction(request: Request) {
     catch { return json({error:"Drive roundtrip failed"},502); }
   }
 
-  if (action === "health_report") {
-    const component = String(body.component || "");
-    if (!["drive_roundtrip","worker_gemini"].includes(component)) return json({error:"Invalid component"},400);
-    const ok = body.ok === true;
-    const {error} = await service.from("solit_system_health").upsert({
-      component,status:ok?"operational":"offline",
-      detail:ok?"VESSL에서 실제 요청 및 응답 확인":"VESSL 테스트 요청 실패",
-      checked_at:new Date().toISOString()
-    },{onConflict:"component"});
-    if(error) return json({error:"Health report failed"},500);
-    return json({ok:true});
+  if (action === "health_target") {
+    const {data,error} = await service.from("solit_analysis_worker_presence")
+      .select("worker_id").gt("last_seen",new Date(Date.now()-120000).toISOString())
+      .order("worker_type",{ascending:false}).order("last_seen",{ascending:false}).limit(1).maybeSingle();
+    if (error) return json({error:"Worker lookup failed"},500);
+    return json({active:data?.worker_id === workerId});
   }
 
-  if (action === "worker_presence") {
-    if (!/^[0-9a-f-]{36}$/i.test(workerId) || body.workerType !== "vessl") {
-      return json({ error: "VESSL 워커 정보가 올바르지 않습니다." }, 400);
+  if (action === "health_report" || action === "worker_presence") {
+    const workerType = body.workerType;
+    if (!/^[0-9a-f-]{36}$/i.test(workerId) || !["local","vessl"].includes(workerType)) {
+      return json({error:"Invalid worker"},400);
+    }
+    const presence = service.from("solit_analysis_worker_presence");
+    if (action === "health_report") {
+      const component = String(body.component || "");
+      if (!["drive_roundtrip","worker_gemini","worker_stt"].includes(component))
+        return json({error:"Invalid component"},400);
+      const provider = component === "worker_stt" ?
+        (["local","cloudflare","groq","deepinfra"].includes(body.provider) ? body.provider : "unknown") : undefined;
+      const {error} = await presence.update({
+        [component]: {ok:body.ok === true, checked_at:new Date().toISOString(), provider}
+      }).eq("worker_id",workerId).eq("worker_type",workerType);
+      if (error) return json({error:"Health report failed"},500);
+      return json({ok:true});
     }
     if (body.active === false) {
-      const { error } = await service.from("solit_analysis_worker_presence")
-        .delete().eq("worker_id", workerId).eq("worker_type", "vessl");
-      if (error) throw new Error("VESSL 워커 종료 상태를 저장하지 못했습니다.");
-      return json({ ok: true });
+      const {error} = await presence.delete().eq("worker_id",workerId).eq("worker_type",workerType);
+      if (error) throw new Error("워커 종료 상태 저장 실패");
+      return json({ok:true});
     }
-    const { error } = await service.from("solit_analysis_worker_presence").upsert({
-      worker_id: workerId,
-      worker_type: "vessl",
-      last_seen: new Date().toISOString(),
-    }, { onConflict: "worker_id" });
-    if (error) throw new Error("VESSL 워커 상태를 저장하지 못했습니다.");
-    return json({ ok: true });
+    const {error} = await presence.upsert({
+      worker_id:workerId, worker_type:workerType, last_seen:new Date().toISOString()
+    },{onConflict:"worker_id"});
+    if (error) throw new Error("워커 상태 저장 실패");
+    return json({ok:true});
   }
 
   if (action === "claim") {

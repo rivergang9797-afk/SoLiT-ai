@@ -1,0 +1,75 @@
+# SoLiT 질의응답 워커
+
+## 실행 흐름
+
+학생의 첫 질문과 단계별 보충 설명, 강사의 미리보기와 보충 설명을 처리합니다. 강의 분석용 `solit-lecture` 앱과 1분 주기 배정 로직은 그대로 유지합니다.
+
+1. [질문 접수 함수](../answer-student-question/index.ts)가 사용자와 수강 권한, 강의 상태, 첨부 경로를 확인합니다. 기존 시스템 지시문과 공개용 프로필만 작업에 넣습니다.
+2. [DB 마이그레이션](../../migrations/20261222000100_answer_jobs.sql)의 트리거가 접수와 학생 상태 변경 또는 강사 미리보기 한도 차감을 같은 트랜잭션에서 처리합니다. 학생 질문 한도는 기존 질문 등록 시점에 적용됩니다.
+3. 접수 함수가 Modal Proxy Token으로 보호된 `dispatch`에 작업 UUID만 POST합니다. `answer.spawn()`이 실행을 예약합니다. 브라우저에는 HTTP 202와 `jobId`가 돌아옵니다. 콜드 스타트와 실행 대기 시간은 발생할 수 있습니다.
+4. [Modal 워커](../../../modal_answer.py)가 [워커 전용 함수](index.ts)를 통해 한 번만 작업을 가져갑니다. 첨부 파일은 120초 서명 URL로 다운로드하며 10MiB까지 허용합니다. 기본 모델은 gemini-3.6-flash입니다. 첫 답변과 보충 설명 모두 `maxOutputTokens`를 32,768로 설정합니다. 긴 추론 뒤 해설이 잘리는 위험을 줄이기 위한 상한이며, 별도의 사고량 설정은 지정하지 않습니다. 학생에게 보이는 해설 분량은 접수 함수의 프롬프트에서 질문 범위, 난이도, 강의 설명의 상세도에 맞춰 조절합니다.
+5. 정상 종료한 비어 있지 않은 답변만 저장합니다. 학생 첫 답변은 student_questions에 바로 공개됩니다. 검수 승인 기능은 포함하지 않습니다. 보충 설명은 원래 답변을 덮어쓰지 않습니다.
+6. 웹은 로그인한 소유자만 접근 가능한 solit_answer_result RPC를 3초 간격으로 조회합니다. 최대 23분간 대기합니다. 학생 첫 질문은 다시 접속한 뒤 최근 질문 10건에서 조회하거나 실패 시 재요청할 수 있습니다.
+
+## 설정과 배포 순서
+
+기존 학생 질문 및 무료 한도 마이그레이션까지 적용된 프로젝트에서 진행합니다. 아래 명령은 저장소 루트 기준입니다. 운영 전 별도 테스트 환경을 권장합니다.
+
+1. Supabase SQL Editor에서 `supabase/migrations/20261222000100_answer_jobs.sql`을 한 번 실행합니다.
+2. `openssl rand -hex 32 | tr -d '\n' | pbcopy`로 별도 워커 토큰을 한 번 생성합니다. Supabase Edge Function Secrets와 Modal의 `solit-answer-broker`에 동일한 이름 `SOLIT_ANSWER_WORKER_TOKEN`으로 등록합니다. 헬스체크나 강의 분석 키와 공유하지 않습니다.
+3. Modal에서 다음 두 Secret을 생성합니다. Supabase 서비스 역할 키는 Modal에 넣지 않습니다.
+
+| Modal Secret | 포함할 변수 |
+|---|---|
+| solit-answer-broker | SUPABASE_URL, SOLIT_ANSWER_WORKER_TOKEN |
+| solit-answer-gemini | GEMINI_API_KEY |
+
+4. 워커 전용 함수와 Modal 앱을 배포합니다. 저장소의 supabase/config.toml에서 answer-worker는 플랫폼 JWT 대신 자체 토큰을 검증합니다.
+
+```sh
+npx --yes supabase functions deploy answer-worker --project-ref cugdugfisicesidexszp
+.venv/bin/modal deploy modal_answer.py
+```
+
+5. Modal의 [Proxy Token](https://modal.com/docs/guide/webhook-proxy-auth)을 생성하고 Supabase Edge Function Secrets에 아래 값을 등록합니다. Modal CLI 로그인용 키와 구분합니다.
+
+| 변수 | 값 |
+|---|---|
+| MODAL_ANSWER_URL | 배포 결과의 dispatch HTTPS 주소(.modal.run) |
+| MODAL_ANSWER_KEY | Proxy Token ID |
+| MODAL_ANSWER_SECRET | Proxy Token Secret |
+| GEMINI_MODEL | 선택 사항. 기존 설정 유지 |
+
+6. 웹 변경분을 먼저 배포합니다. 기존 동기 응답도 지원합니다. 그 다음 접수 함수를 배포합니다.
+
+```sh
+npx --yes supabase functions deploy answer-student-question --project-ref cugdugfisicesidexszp
+```
+
+7. 학생 텍스트 질문, 첨부 질문, 강사 미리보기, 각 단계 보충 설명을 점검합니다. 정상 요청이 1분 정각을 기다리지 않고 dispatch로 전달되는지 확인합니다. 학생 질문은 처리 중 탭을 닫은 뒤 재접속해 결과를 확인합니다. 다른 계정으로 같은 작업 ID를 조회하면 결과는 null이어야 합니다.
+
+## 복구와 보관
+
+- 접수 요청이 Modal 응답을 기다리는 시간은 최대 10초입니다. 응답이 유실되어도 이미 수락한 작업은 유지합니다. 매분 recover가 30초 이상 대기한 작업을 최대 20건 다시 전송합니다. 중복 실행 요청은 DB의 queued → running 조건부 갱신으로 걸러냅니다.
+- Gemini HTTP 읽기 타임아웃은 480초, Modal 작업 한도는 600초입니다. 저장 실패 시 같은 결과를 최대 두 번 더 전송합니다. 모델 실패나 MAX_TOKENS 시 부분 답변은 공개하지 않고 실패 처리합니다. 자동으로 유료 추론을 반복하지 않습니다.
+- 대기 10분 또는 실행 11분을 초과한 작업은 다음 복구 시 실패 처리합니다. Modal 앱 전체가 중단되면 복구도 멈추므로 앱을 복원하고 recover 실행 기록을 확인합니다. 대기만 쌓이면 Proxy Token, dispatch URL, 워커 토큰, answer-worker 로그 순으로 확인합니다.
+- 종료 시 프롬프트와 프로필이 담긴 payload를 비웁니다. 강사 임시 파일은 종료 후 삭제하고 실패하면 복구 시 다시 삭제합니다. 작업 기록은 종료 24시간 후 정리합니다. 학생 원본 질문과 해설의 기존 보관 정책은 유지합니다.
+- 롤백하려면 접수 함수를 이전 버전으로 먼저 복원하고 기존 대기·실행 작업이 모두 종료된 후 워커를 중지합니다. 기존 Supabase GEMINI_API_KEY는 유지합니다.
+
+```sql
+select kind,status,count(*),min(created_at) as oldest
+from public.solit_answer_jobs group by kind,status;
+```
+
+## 로컬 검증
+
+Python 환경에 modal 1.7.1과 httpx가 필요합니다. 실제 API를 호출하지 않습니다.
+
+```sh
+.venv/bin/python -m unittest tests.test_modal_answer
+node --test tests/test_answer_ui.cjs tests/test_public_boundaries.cjs
+tmpdir=$(mktemp -d)
+npm install --prefix "$tmpdir" --ignore-scripts @electric-sql/pglite@0.6.4
+cp tests/answer_jobs_sql.mjs "$tmpdir/"
+node "$tmpdir/answer_jobs_sql.mjs"
+```

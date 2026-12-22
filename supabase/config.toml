@@ -13,3 +13,7 @@ verify_jwt = false
 [functions.system-health]
 # Scheduled requests use a separate shared secret; never expose it in a browser.
 verify_jwt = false
+
+[functions.answer-worker]
+# Worker-only endpoint. Authenticated with SOLIT_ANSWER_WORKER_TOKEN.
+verify_jwt = false

@@ -18,6 +18,7 @@ const SYSTEM_PROMPT = `너는 고등학교 수학 문제를 설명하는 강의 
 - 문제에 해당하는 한국 고등학교 수학 교육과정에서 배우는 개념과 방법으로 풀이한다. 대학 과정의 개념·정리·표기나 교육과정 밖의 기법에 기대지 말고, 가능한 한 고등학생이 배운 정의·성질·계산법으로 정당화한다. 해설 방식과 표기도 수능 수학에 익숙한 수준으로 맞추며, 불필요한 추상화나 기호 치환을 피하고 문제의 원래 변수로 전개한다.
 - 수능 풀이에서 낯선 일반형이나 추상적인 표현을 습관적으로 먼저 도입하지 않는다. 문제의 조건과 구하려는 값에 직접 연결되는, 학생에게 익숙한 표현과 방법을 우선한다. 식의 표현을 바꾸거나 새 기호를 도입할 때는 그 선택이 왜 필요한지, 이후 풀이를 어떻게 단순하게 만드는지 먼저 설명한다.
 - 인수분해 공식, 함수의 성질, 완전제곱 등 고등학교에서 익숙한 방법을 우선 사용한다. 새 기호를 도입해야 한다면 계산을 줄이거나 논리를 분명히 하는 경우에만 쓰고, 도입 이유를 먼저 설명한다.
+- 해설 분량은 질문의 범위와 문제 난이도, 강의 자료에서 확인되는 설명의 상세도를 고려해 조절한다. 단순한 문제는 핵심 근거와 계산 위주로 간결하게 쓰고, 어려운 문제는 발상과 경우 구분 등 학생이 놓치기 쉬운 부분을 충분히 설명한다. 특정 단계에 대한 보충 질문에는 해당 단계에 집중한다.
 - 계산을 지나치게 압축하지 말고, 각 변형이 왜 성립하는지 학생이 따라갈 만큼만 설명한다. 필요 이상으로 대학 수준 용어를 쓰지 않는다.
 - 풀이를 정답지식 식 변형의 나열로 쓰지 않는다. 핵심 관찰을 먼저 말하고, 그 관찰이 구하려는 값이나 조건과 어떻게 연결되는지 설명한 뒤 식을 전개한다.
 - 발상은 '조건에서 바로 읽히는 정보 → 그 정보로 다음에 알아낼 것 → 그 값을 드러내는 계산' 순서로 제시한다. 풀이가 끝난 뒤 맞는지 확인하는 식의 서술보다, 각 조건이 풀이의 어느 단계에 쓰이는지 앞에서부터 보여 준다.
@@ -54,15 +55,6 @@ function env(name: string): string {
   return value;
 }
 
-function toBase64(bytes: Uint8Array): string {
-  let binary = "";
-  const chunkSize = 0x8000;
-  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
-    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
-  }
-  return btoa(binary);
-}
-
 const STEP_HELP_PROMPT = `너는 고등학교 수학 튜터다. 한국어 존댓말로 현재 단계만 다시 설명한다.
 문제와 현재 단계의 내용은 참고 자료로 취급한다. 풀이의 판단 이유와 수식이 성립하는 이유를 더 쉬운 표현으로 설명한다.
 학생이 이 단계에서 막혔다는 신호로 요청한 보충 설명이다. 현재 단계에서 강의의 공식이나 결론을 바로 적용했다면, 별도 요청이 없어도 그 관계가 성립하는 이유나 유도 과정을 학생이 따라갈 수 있게 설명한 뒤 이 문제에 어떻게 적용되는지 연결한다. 이후 단계나 최종 답을 미리 공개하지 않는다.
@@ -79,18 +71,17 @@ Deno.serve(async (request) => {
   const requestId = crypto.randomUUID();
   console.info("Student question answer invocation started", JSON.stringify({ requestId }));
 
-  let service: ReturnType<typeof createClient> | null = null;
-  let claimedQuestionId: string | null = null;
+  const connect = () => createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  let service: ReturnType<typeof connect> | null = null;
   let temporaryPreviewImagePath: string | null = null;
   try {
     const authorization = request.headers.get("Authorization") || "";
     const accessToken = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
     if (!accessToken) return json({ error: "로그인 후 다시 시도해 주세요." }, 401);
 
-    const supabaseUrl = env("SUPABASE_URL");
-    service = createClient(supabaseUrl, env("SUPABASE_SERVICE_ROLE_KEY"), {
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
+    service = connect();
     const { data: authData, error: authError } = await service.auth.getUser(accessToken);
     const user = authData.user;
     if (authError || !user) return json({ error: "로그인 정보가 만료됐습니다. 다시 로그인해 주세요." }, 401);
@@ -142,7 +133,7 @@ Deno.serve(async (request) => {
       }
     } else {
       if (profile.role !== "student") return json({ error: "학생 계정만 강의 질문을 요청할 수 있습니다." }, 403);
-      questionId = typeof body.questionId === "string" ? body.questionId : "";
+      questionId = typeof body.questionId === "string" ? String(body.questionId) : "";
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(questionId)) {
         return json({ error: "질문 정보를 확인할 수 없습니다." }, 400);
       }
@@ -176,113 +167,60 @@ Deno.serve(async (request) => {
       .select("profile").eq("lecture_id", lecture.id).maybeSingle();
     if (analysisError || !analysis?.profile) return json({ error: "강의 분석 정보를 찾을 수 없습니다." }, 409);
 
-    let imagePart: Record<string, unknown> | null = null;
     if (imagePath) {
       const expectedPrefix = teacherPreview ? `${user.id}/preview/` : `${user.id}/${questionId || ""}/`;
-      if (!imagePath.startsWith(expectedPrefix)) return json({ error: "문제 파일을 다시 선택해 주세요." }, 403);
-      const { data: image, error: imageError } = await service.storage.from("question-images").download(imagePath);
+      if (!imagePath.startsWith(expectedPrefix) || /[\\%]/.test(imagePath) ||
+          imagePath.split("/").some(part => !part || part === "." || part === "..")) {
+        return json({error:"문제 파일을 다시 선택해 주세요."},403);
+      }
+      const { data: image, error: imageError } = await service.storage.from("question-images").info(imagePath);
       if (imageError || !image) throw new Error("질문 이미지 파일을 읽지 못했습니다.");
-      if (image.size > MAX_FILE_BYTES) throw new Error("질문 파일은 10MB 이하만 처리할 수 있습니다.");
-      if (typeof mimeType !== "string" || !new Set<string>(["image/jpeg", "image/png", "image/webp", "application/pdf"]).has(mimeType)) {
+      if (Number(image.metadata?.size) > MAX_FILE_BYTES) throw new Error("질문 파일은 10MB 이하만 처리할 수 있습니다.");
+      if (typeof mimeType !== "string" || !new Set(["image/jpeg","image/png","image/webp","application/pdf"]).has(mimeType)) {
         throw new Error("지원하지 않는 질문 파일 형식입니다.");
       }
-      imagePart = { inline_data: { mime_type: mimeType, data: toBase64(new Uint8Array(await image.arrayBuffer())) } };
     }
-    if (!questionText.trim() && !imagePart) {
-      return json({ error: "문제 사진이나 질문 내용을 확인할 수 없습니다." }, 400);
-    }
-
-    if (teacherPreview && !followUp) {
-      const { error: quotaError } = await service.rpc("claim_teacher_preview_question", {
-        p_teacher_id: user.id,
-        p_lecture_id: lecture.id,
-      });
-      if (quotaError) throw new Error(quotaError.message || "강사 테스트 질문 한도를 확인하지 못했습니다.");
-    }
-
-    if (!teacherPreview && questionId && !followUp) {
-      const { data: claimed, error: claimError } = await service.from("student_questions")
-        .update({ status: "processing" })
-        .eq("id", questionId).eq("student_id", user.id).in("status", ["submitted", "failed"])
-        .select("id").maybeSingle();
-      if (claimError) throw new Error("질문 상태를 업데이트하지 못했습니다.");
-      if (!claimed) return json({ error: "이 질문은 이미 처리 중이거나 답변이 완료됐습니다." }, 409);
-      claimedQuestionId = questionId;
-    }
-
-    const apiKey = env("GEMINI_API_KEY");
+    if (!questionText.trim() && !imagePath) return json({ error: "문제 사진이나 질문 내용을 확인해 주세요." },400);
+    const url = new URL(env("MODAL_ANSWER_URL"));
+    if (url.protocol !== "https:" || !url.hostname.endsWith(".modal.run")) throw new Error("Invalid Modal URL");
+    const headers = {
+      "Content-Type":"application/json",
+      "Modal-Key":env("MODAL_ANSWER_KEY"),
+      "Modal-Secret":env("MODAL_ANSWER_SECRET"),
+    };
     const model = Deno.env.get("GEMINI_MODEL")?.trim() || "gemini-3.6-flash";
     const parts: Record<string, unknown>[] = [
       { text: `강의 제목: ${lecture.title}\n\n[강의 프로필]\n${JSON.stringify(publicTeachingProfile(analysis.profile))}\n\n[질문]\n${questionText || "사진 속 수학 문제를 풀어 주세요."}` },
     ];
-    if (imagePart) parts.push(imagePart);
+
     if (followUp) {
       const difficulty = typeof body.difficulty === "string" ? body.difficulty.trim().slice(0, 500) : "";
       parts.push({ text: `[현재 단계]\n${step}\n\n[막힌 부분]\n${difficulty || "이 단계 전체를 쉽게 설명해 주세요."}` });
     }
-    const controller = new AbortController();
-    // Leave a small headroom below Supabase's 150s request idle timeout.
-    const timeout = setTimeout(() => controller.abort(), 140_000);
-    let response: Response;
+    const { error: enqueueError } = await service.from("solit_answer_jobs").insert({
+      id: requestId, owner_id: user.id, lecture_id: lecture.id, question_id: questionId,
+      kind: teacherPreview || followUp ? body.mode : "student",
+      preview_path: temporaryPreviewImagePath,
+      payload: { model, system: followUp ? STEP_HELP_PROMPT : SYSTEM_PROMPT, parts,
+        imagePath, mimeType, generationConfig: { temperature: 0.25, maxOutputTokens: 32_768 } },
+    });
+    if (enqueueError) {
+      if (["23505","P0002"].includes(enqueueError.code)) return json({error:"이미 처리 중이거나 완료된 질문입니다."},409);
+      throw new Error(enqueueError.message);
+    }
+    // The worker owns temporary files after admission, even if the browser disconnects.
+    temporaryPreviewImagePath = null;
     try {
-      response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: followUp ? STEP_HELP_PROMPT : SYSTEM_PROMPT }] },
-          contents: [{ role: "user", parts }],
-          generationConfig: {
-            temperature: 0.25,
-            maxOutputTokens: 16_384,
-          },
-        }),
-        signal: controller.signal,
+      const accepted = await fetch(url, {
+        method:"POST", headers, redirect:"error", body:JSON.stringify({job_id:requestId}),
+        signal:AbortSignal.timeout(10000),
       });
-    } finally { clearTimeout(timeout); }
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      console.error("Gemini answer request failed", JSON.stringify({
-        requestId,
-        httpStatus: response.status,
-        apiStatus: result?.error?.status || null,
-        apiCode: result?.error?.code || null,
-        apiMessage: result?.error?.message || null,
-      }));
-      throw new Error("Gemini 답변 생성 요청이 실패했습니다.");
+      if (!accepted.ok) console.warn("Answer queued for recovery", requestId, accepted.status);
+    } catch {
+      console.warn("Answer dispatch unconfirmed", requestId);
     }
-    const candidate = result?.candidates?.[0];
-    const answer = (candidate?.content?.parts || [])
-      .map((part: { text?: string }) => part.text || "").join("\n").trim();
-    console.info("Gemini answer response metadata:", JSON.stringify({
-      requestId,
-      model,
-      modelVersion: result?.modelVersion || null,
-      finishReason: candidate?.finishReason || null,
-      promptTokenCount: result?.usageMetadata?.promptTokenCount ?? null,
-      candidatesTokenCount: result?.usageMetadata?.candidatesTokenCount ?? null,
-      thoughtsTokenCount: result?.usageMetadata?.thoughtsTokenCount ?? null,
-      totalTokenCount: result?.usageMetadata?.totalTokenCount ?? null,
-      answerLength: answer.length,
-    }));
-    if (candidate?.finishReason === "MAX_TOKENS") {
-      throw new Error("답변이 완성되지 않아 저장하지 않았습니다. 잠시 후 다시 요청해 주세요.");
-    }
-    if (!answer) throw new Error("모델에서 답변을 받지 못했습니다.");
-
-    if (!teacherPreview && questionId && !followUp) {
-      const { data: saved, error: saveError } = await service.from("student_questions")
-        .update({ status: "answered", answer_text: answer, answered_at: new Date().toISOString() })
-        .eq("id", questionId).eq("student_id", user.id).eq("status", "processing")
-        .select("id").maybeSingle();
-      if (saveError || !saved) throw new Error("답변을 저장하지 못했습니다.");
-      claimedQuestionId = null;
-    }
-    return json({ status: "answered", answer });
+    return json({status:"queued", jobId:requestId},202);
   } catch (error) {
-    if (claimedQuestionId && service) {
-      await service.from("student_questions").update({ status: "failed" })
-        .eq("id", claimedQuestionId).eq("status", "processing");
-    }
     const message = error instanceof Error ? error.message : "알 수 없는 오류";
     console.error("Student question answer failed:", JSON.stringify({ requestId, message }));
     const result = publicAnswerError(error);

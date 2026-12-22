@@ -8,43 +8,18 @@ email address. The landing page's separate launch-notification form records
 `lecture_analysis_interest`. Those events record the selected role and video
 availability, without an email address.
 
-The student page saves a question, invokes the `answer-student-question` Edge
-Function, and displays the lecture-grounded answer. The function validates the
-signed-in student and folder enrollment, reads the private lecture profile and
-question file, calls Gemini, and saves the answer server-side. Teachers can use
-the same function in their dashboard to test a question against any of their
-ready lectures without creating a separate student account. Test images are
-temporary and removed after the request.
+## 답변 생성 및 배포
 
-## Apply the database migration
+[질의응답 워커 운영 가이드](../supabase/functions/answer-worker/README.md)에 DB, Modal, Supabase 설정 및 배포 순서를 정리했습니다.
 
-Run `supabase/migrations/20261205000100_student_question_answers.sql` in the
-Supabase SQL Editor. It adds answer fields and prevents students from writing
-answer/status fields directly; only the Edge Function writes generated answers.
+학생 질문, 강사 미리보기, 단계별 보충 설명은 같은 비동기 경로를 사용합니다.
+웹은 접수 ID로 3초마다 결과를 확인합니다. 학생은 페이지를 닫아도 질문하기 화면의 최근 질문에서 답변을 다시 볼 수 있습니다.
+강사 미리보기와 보충 설명은 현재 화면에만 표시됩니다. 학생 답변은 생성 완료 시 바로 공개되며 강사 승인 절차는 아직 없습니다.
 
-## Configure the function
+기존 동기 응답도 표시할 수 있으므로 웹을 먼저 배포합니다. 구버전 브라우저에서는 새 응답을 처리하지 못하므로 새로고침이 필요합니다.
+브라우저에는 Modal 인증 정보와 Gemini 키를 넣지 않습니다.
 
-Set the Gemini API key as a Supabase secret. Do not put it in website code or Git:
-
-```sh
-npx --yes supabase secrets set GEMINI_API_KEY='YOUR_GEMINI_API_KEY' --project-ref cugdugfisicesidexszp
-```
-
-The function defaults to `gemini-3.6-flash`, matching the local pipeline. To use
-another model, set `GEMINI_MODEL` as a Supabase secret too.
-
-Deploy the function from the repository root:
-
-```sh
-npx --yes supabase functions deploy answer-student-question --project-ref cugdugfisicesidexszp
-```
-
-## Deploy and verify
-
-Deploy the Edge Function after applying the migration and setting the secret,
-then push the website changes so Netlify publishes the updated app. A student
-can request an answer only for a ready lecture in an assigned folder; a teacher
-can test their own ready lecture. Each request makes one Gemini API call.
+## Analytics
 
 The analytics events appear in the existing `scroll_events` sheet. Check that
 an account sign-up creates `signup_submitted`, then follow the confirmation

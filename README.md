@@ -62,12 +62,15 @@ flowchart TD
     Question[문제 사진 또는 PDF] --> Storage[Supabase Storage]
     Storage --> Function[해설 생성 Edge Function]
     Profile --> Function
-    Function --> Gemini[Gemini]
-    Gemini --> Answer[단계별 해설]
+    Function --> Queue[질문 작업 등록]
+    Queue -->|즉시 호출| Modal[Modal 답변 워커]
+    Modal --> Gemini[Gemini]
+    Gemini --> DB[Supabase 답변 저장]
+    DB --> Answer[단계별 해설]
 ```
 
 1. **강의 분석** — Supabase에 등록된 분석 작업을 VESSL 또는 Mac 워커가 가져옵니다. 영상은 음성 전사와 판서 프레임 추출을, 음성은 전사를 수행합니다. 사진과 PDF는 원본을 사용합니다. Gemini가 자료에서 강의 프로필을 만들고, 별도 검토 단계에서 개념의 표현과 적용 조건을 점검합니다.
-2. **해설 생성** — `answer-student-question` 함수가 강의 접근 권한을 확인하고, 강의 프로필과 첨부 파일, 생성 규칙을 Gemini에 전달합니다. 강의 개념이 식을 세우거나 결과를 구하는 데 쓰이면 해당 단계에서 설명하도록 지시합니다. 직접 적용할 만한 개념이 없을 때는 해설 첫머리에 안내하도록 지시합니다.
+2. **해설 생성** — `answer-student-question` 함수가 강의 접근 권한을 확인하고 질문을 등록한 뒤 [Modal 답변 워커](supabase/functions/answer-worker/README.md)를 즉시 호출합니다. 워커가 강의 프로필과 첨부 파일, 생성 규칙을 Gemini에 전달합니다. 강의 개념이 식을 세우거나 결과를 구하는 데 쓰이면 해당 단계에서 설명하도록 지시합니다. 직접 적용할 만한 개념이 없을 때는 해설 첫머리에 안내하도록 지시합니다.
 3. **운영 구성** — Netlify가 웹사이트를 제공하고, Supabase가 인증·권한·데이터와 Edge Functions를 담당합니다. 원본 강의 자료는 운영자 Google Drive에 저장합니다. 방문 및 체험 이벤트는 Google Apps Script를 통해 Google Sheets에 기록합니다.
 
 현재 웹 서비스는 한 편의 강의에서 뽑은 **강의 프로필(`lecture_profile`)**을 사용합니다. 여러 문제풀이 영상에서 강사의 풀이·설명 방식을 추출하는 `teacher_profile`은 별도 연구 파이프라인입니다.

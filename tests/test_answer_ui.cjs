@@ -82,7 +82,7 @@ test('graph legend respects names, unnamed curves and legacy or unsafe labels',(
   const mixed=draw(['P(x)',null,'f′(x)']);
   assert.match(mixed,/P\(x\) = x/);
   assert.match(mixed,/y = 0/);
-  assert.match(mixed,/f′\(x\) = 1/);
+  assert.match(mixed,/f'\(x\) = 1/);
   assert.match(draw(),/y = x/);
   assert.doesNotMatch(draw(['X']),/X = /);
   assert.doesNotMatch(draw(['<script>',null,null]),/<script>/);
@@ -90,6 +90,46 @@ test('graph legend respects names, unnamed curves and legacy or unsafe labels',(
 test('derived function legends keep the source symbol and composition order',()=>{
   for(const name of ["f'(x)",'f′(x)','P″(x)','f⁻¹(x)','f^-1(x)','f^{-1}(x)','(f∘g)(x)','(g∘f)(x)','g(f(x))']){
     const graph=render('@graph '+JSON.stringify({x:[-1,1],y:[-1,1],curves:[['poly',1,0]],labels:[name]}));
-    assert.ok(graph.includes((name.includes('^')?'f⁻¹(x)':name)+' = x'),name);
+    assert.ok(graph.includes(name.replace(/⁻¹|\^-1/g,'^{-1}').replace(/′/g,"'").replace(/″/g,"''").replace(/∘/g,'\\circ ')+' = x'),name);
+  }
+});
+test('problem 009 keeps factored form and integer ticks without changing curve geometry',()=>{
+  const data={x:[-5,6],y:[-5,15],curves:[['poly',1/3,-1/3,-16/3,16/3],['poly',12]],
+    labels:['g(x)',null],points:[[-2,12],[5,12]]};
+  const plot=formulas=>render('@graph '+JSON.stringify({...data,formulas}));
+  const rhs='\\frac{1}{3}(x-1)(x-4)(x+4)';
+  const svg=plot([rhs,'12']);
+  assert.ok(svg.includes('\\(g(x) = '+rhs+'\\)'));
+  assert.ok(svg.includes('\\(y = 12\\)'));
+  assert.deepEqual([...svg.matchAll(/y="306" text-anchor="middle">([^<]+)/g)].map(m=>Number(m[1])),[-5,-4,-3,-2,-1,0,1,2,3,4,5,6]);
+  const old=plot();
+  assert.equal(svg.split('<figcaption')[0],old.split('<figcaption')[0]);
+  assert.ok(old.includes('\\frac{1}{3}x^{3}'));
+  assert.ok(!old.includes('0.333333'));
+  for(const invalid of ['x+3','\\href{url}{text}','<img>','\\frac{1}{0}','{x','\\sqrt{-1}'])
+    assert.equal(plot([invalid,null]),old);
+});
+test('graph prompt example parses and renders with MathJax delimiters',()=>{
+  const src=require('node:fs').readFileSync('supabase/functions/answer-student-question/index.ts','utf8');
+  const line=src.split('\n').find(v=>v.startsWith('@graph {')&&v.includes('formulas'));
+  assert.ok(render(line).includes('\\(P(x) = \\frac{1}{2}(x-2)(x+2)\\)'));
+});
+test('symbolic comparison sketches use contact order without a solved coordinate',()=>{
+  const sketch=roots=>render('@graph '+JSON.stringify({mode:'roots',lhs:'g(x)',baseline:'g(-2)',sign:1,roots}));
+  const label=sketch([['-2',2],['a',1]]);
+  assert.match(label,/실제 축척 아님/);
+  assert.match(label,/x = a/);
+  assert.match(label,/2중근/);
+  const ys=[...label.matchAll(/[ML][0-9]+\.[0-9]+ ([0-9]+\.[0-9]+)/g)].map(m=>Number(m[1]));
+  assert.equal(ys.length,301);
+  assert.ok(ys[90]>124&&ys[100]===124&&ys[110]>124);
+  assert.ok(ys[190]>124&&ys[200]===124&&ys[210]<124);
+  for(const roots of [[['b',3],['a',2]],[['<img>',1]],[['4',1],['1',1]],[['a',1],['a',1]]])
+    assert.match(sketch(roots),/data-graph-error/);
+});
+test('legend accepts supported matching roots and trigonometric expressions',()=>{
+  for(const [c,formula] of [[['sqrt',1,1,0,0],'\\sqrt{x}'],[['sin',1,2,0,0],'\\sin(2x)'],[['ln',1,1,0,0],'\\ln(x)'],[['poly',Math.sqrt(2),0],'\\sqrt{2}x']]){
+    const graph=render('@graph '+JSON.stringify({x:[0,2],y:[-2,3],curves:[c],formulas:[formula]}));
+    assert.ok(graph.includes('\\(y = '+formula+'\\)'),formula);
   }
 });

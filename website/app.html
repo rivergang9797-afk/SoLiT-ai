@@ -1170,7 +1170,9 @@
     }
     // One bounded data record per diagram. Never execute model expressions.
     function answerGraph(raw){
-      const {x,y,curves,points=[],labels}=JSON.parse(raw);
+      const graph=JSON.parse(raw);
+      if(graph.mode==='roots')return rootSketch(graph);
+      const {x,y,curves,points=[],labels,formulas}=graph;
       const numeric=v=>Number.isFinite(v)&&Math.abs(v)<=1e6;
       const range=a=>Array.isArray(a)&&a.length===2&&a.every(numeric)&&a[1]-a[0]>=0.001;
       if(!range(x)||!range(y)||!Array.isArray(curves)||!curves.length||curves.length>3||
@@ -1182,11 +1184,15 @@
       const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
       const fmt=v=>Number(v.toPrecision(5));
       let svg='<rect width="600" height="326" rx="14" fill="#f8faf9"/>';
-      for(let i=0;i<=4;i++){
-        const a=54+125*i,b=285-i*62.5;
-        svg+='<path stroke="#d9e3de" d="M'+a+' 35V285 M54 '+b+'H554"/>'+
-          '<text x="'+a+'" y="306" text-anchor="middle">'+fmt(left+(right-left)*i/4)+'</text>'+
-          '<text x="49" y="'+(b+4)+'" text-anchor="end">'+fmt(bottom+(top-bottom)*i/4)+'</text>';
+      for(const tick of graphTicks(left,right,Math.max(Math.abs(left),Math.abs(right))>=1000?6:11)){
+        const a=X(tick);
+        svg+='<path stroke="#d9e3de" d="M'+a+' 35V285"/>'+
+          '<text x="'+a+'" y="306" text-anchor="middle">'+tick+'</text>';
+      }
+      for(const tick of graphTicks(bottom,top,6)){
+        const b=Y(tick);
+        svg+='<path stroke="#d9e3de" d="M54 '+b+'H554"/>'+
+          '<text x="49" y="'+(b+4)+'" text-anchor="end">'+tick+'</text>';
       }
       if(bottom<=0&&top>=0)svg+='<path stroke="#52645d" d="M54 '+Y(0)+'H554"/>';
       if(left<=0&&right>=0)svg+='<path stroke="#52645d" d="M'+X(0)+' 35V285"/>';
@@ -1223,14 +1229,12 @@
         }
         if(!d)throw Error();
         svg+='<path fill="none" stroke="'+colors[i]+'" stroke-width="2.5" stroke-linecap="round" d="'+d+'"/>';
-        const formula=poly?poly.map((n,j)=>{
-          const power=poly.length-1-j;
-          if(!n)return '';
-          return (n<0?'−':'+')+(power&&Math.abs(n)===1?'':Math.abs(n))+(power?'x'+['','','²','³','⁴'][power]:'');
-        }).join('').replace(/^\+/,'')||'0':a+'·'+type+'('+b+'·(x−('+h+'))) + ('+k+')';
+        const supplied=Array.isArray(formulas)&&formulas.length===curves.length?matchingGraphTex(formulas[i],f,left,right):null;
+        const [operator,formula]=supplied?['=',supplied]:graphFormula(c);
         const name=typeof names[i]==='string'?names[i].trim().replace(/\^\{-1\}|\^-1/g,'⁻¹'):'';
         const lhs=/^[\p{L}\p{M}\p{N}_′″'()·∘+−⁻, .\-]{1,48}$/u.test(name)?name:'y';
-        legend.push('<span style="color:'+colors[i]+'">━ '+lhs+' = '+formula+'</span>');
+        const lhsTex=lhs.replace(/⁻¹/g,'^{-1}').replace(/′/g,"'").replace(/″/g,"''").replace(/∘/g,'\\circ ');
+        legend.push('<div style="color:'+colors[i]+';overflow-x:auto;padding:5px 0;white-space:nowrap">━ \\('+lhsTex+' '+operator+' '+formula+'\\)</div>');
       });
       for(const p of points){
         if(!Array.isArray(p)||p.length!==2||!p.every(numeric))throw Error();
@@ -1239,7 +1243,155 @@
         const a=X(u),b=Y(v);
         svg+='<circle cx="'+a+'" cy="'+b+'" r="4" fill="#152d26"/><text text-anchor="middle" x="'+clamp(a,100,500)+'" y="'+(b-9)+'" stroke="white" stroke-width="3" paint-order="stroke">('+fmt(u)+', '+fmt(v)+')</text>';
       }
-      return '<figure style="margin:16px auto;max-width:600px"><svg role="img" aria-label="함수 그래프" viewBox="0 0 600 326" style="width:100%;font-size:13px;fill:#30483e">'+svg+'</svg><figcaption style="text-align:center">'+legend.join('　')+'</figcaption></figure>';
+      return '<figure style="margin:16px auto;max-width:600px"><svg role="img" aria-label="함수 그래프" viewBox="0 0 600 326" style="width:100%;font-size:13px;fill:#30483e">'+svg+'</svg><figcaption style="text-align:center">'+legend.join('')+'</figcaption></figure>';
+    }
+    // A sign sketch uses root order and multiplicities only. The horizontal
+    // baseline represents zero of the difference, not the original x-axis.
+    function rootSketch({roots,sign,lhs,baseline}){
+      const safe=v=>typeof v==='string'&&/^[\p{L}\p{M}\p{N}_′″'()·∘+−⁻, .\-/]{1,40}$/u.test(v)&&v.trim();
+      if(!safe(lhs)||!safe(baseline)||![1,-1].includes(sign)||!Array.isArray(roots)||
+        !roots.length||roots.length>4||roots.some(r=>!Array.isArray(r)||r.length!==2||
+          !safe(r[0])||![1,2,3,4].includes(r[1]))||roots.reduce((n,r)=>n+r[1],0)>4)throw Error();
+      const labels=roots.map(r=>r[0].trim().replace(/−/g,'-'));
+      if(new Set(labels).size!==labels.length||labels.some(v=>v.length>12))throw Error();
+      let last=-Infinity;
+      for(const v of labels)if(Number.isFinite(Number(v))){
+        if(Number(v)<=last)throw Error();
+        last=Number(v);
+      }
+      const center=124,spacing=520/(roots.length+1);
+      // Draw a continuous representative with the stated contacts. A monotone
+      // vertical compression preserves the signs without inventing extra zeros.
+      const value=t=>roots.reduce((a,r,j)=>a*(t-j-1)**r[1],sign);
+      let path='';
+      for(let i=0;i<=(roots.length+1)*100;i++){
+        const t=i/100,z=value(t);
+        const height=85*z/Math.hypot(z,0.35);
+        path+=(i?'L':'M')+(40+t*spacing).toFixed(2)+' '+(center-height).toFixed(2);
+      }
+      let svg='<path stroke="#b44827" stroke-width="2" d="M30 124H570"/>'+
+        '<path stroke="#156754" fill="none" stroke-width="3" d="'+path+'"/>';
+      roots.forEach(([name,m],j)=>{
+        const x=40+(j+1)*spacing;
+        svg+='<circle fill="#153d31" cx="'+x+'" cy="124" r="4"/>'+
+          '<path stroke="#879d95" stroke-dasharray="4 4" d="M'+x+' 131V214"/>'+
+          '<text x="'+x+'" y="234" text-anchor="middle">x = '+name+'</text>'+
+          '<text x="'+x+'" y="255" text-anchor="middle" fill="#48655c">'+(m===1?'단순근':m+'중근')+'</text>';
+      });
+      return '<figure style="margin:16px auto;text-align:center;max-width:600px">'+
+        '<figcaption>교점 개형 · 실제 축척 아님</figcaption>'+
+        '<svg role="img" aria-label="교점과 근의 중복도" viewBox="0 0 600 270" style="width:100%;font-size:15px;fill:#30483e">'+svg+'</svg>'+
+        '<div style="color:#156754">━ '+lhs+' − ('+baseline+')</div><div style="color:#b44827">━ 0 (두 값이 같은 지점)</div></figure>';
+    }
+    // Accept only a small arithmetic subset of TeX. Check against the plotted
+    // function, never execute a supplied expression as JavaScript.
+    function matchingGraphTex(raw,f,left,right){
+      if(typeof raw!=='string'||!raw.trim()||raw.length>180)return null;
+      const tex=raw.trim().replace(/−/g,'-').replace(/\\(?:left|right)(?=[()])/g,'');
+      const tokens=tex.match(/\\[a-zA-Z]+|\d+(?:\.\d+)?|[^\s]/g)||[];
+      let i=0;
+      function take(t){if(tokens[i]!==t)return false;i++;return true}
+      function group(open,close){
+        if(!take(open))throw Error();
+        const value=sum();
+        if(!take(close))throw Error();
+        return value;
+      }
+      function atom(){
+        if(tokens[i]==='(')return group('(',')');
+        if(tokens[i]==='{')return group('{','}');
+        if(take('x'))return x=>x;
+        if(take('e'))return ()=>Math.E;
+        if(take('\\pi'))return ()=>Math.PI;
+        if(take('\\frac')||take('\\dfrac')){
+          const a=group('{','}'),b=group('{','}');
+          return x=>a(x)/b(x);
+        }
+        const funcs={'\\sqrt':Math.sqrt,'\\ln':Math.log,'\\sin':Math.sin,'\\cos':Math.cos,'\\exp':Math.exp};
+        const t=tokens[i++];
+        if(Object.hasOwn(funcs,t)){
+          const arg=t==='\\sqrt'?group('{','}'):group('(',')');
+          return x=>funcs[t](arg(x));
+        }
+        if(!/^\d/.test(t))throw Error();
+        return ()=>Number(t);
+      }
+      function power(){
+        const a=atom();
+        if(!take('^'))return a;
+        if(tokens[i]!=='{'&&!/^[0-9x]$/.test(tokens[i]))throw Error();
+        const b=tokens[i]==='{'?group('{','}'):atom();
+        return x=>a(x)**b(x);
+      }
+      function product(){
+        let value=power();
+        while(i<tokens.length&&!['+', '-',')','}'].includes(tokens[i])){
+          if(!take('\\cdot'))take('\\times');
+          const a=value,b=power();
+          value=x=>a(x)*b(x);
+        }
+        return value;
+      }
+      function sum(){
+        const sign=take('-')?-1:1,first=product();
+        let value=x=>sign*first(x);
+        while(tokens[i]==='+'||tokens[i]==='-'){
+          const op=tokens[i++],a=value,b=product();
+          value=x=>op==='+'?a(x)+b(x):a(x)-b(x);
+        }
+        return value;
+      }
+      try{
+        const evaluate=sum();
+        if(i!==tokens.length)return null;
+        let checked=0;
+        for(let j=0;j<=32;j++){
+          const x=left+(right-left)*j/32,a=f(x),b=evaluate(x);
+          if(!Number.isFinite(a)&&!Number.isFinite(b))continue;
+          if(!Number.isFinite(a)||!Number.isFinite(b)||Math.abs(a-b)>1e-9*Math.max(1,Math.abs(a)))return null;
+          checked++;
+        }
+        return checked>=3?tex:null;
+      }catch{return null}
+    }
+    function graphTicks(lo,hi,limit){
+      const target=(hi-lo)/limit,base=10**Math.floor(Math.log10(target));
+      const step=base*[1,2,5,10].find(n=>base*n>=target*(1-1e-12));
+      const start=Math.ceil(lo/step-1e-8),end=Math.floor(hi/step+1e-8);
+      const ticks=[];
+      for(let j=start;j<=end;j++)ticks.push(Number((j*step).toPrecision(13)));
+      return ticks;
+    }
+    function graphFormula(curve){
+      let approximate=false;
+      function num(n){
+        if(Number.isInteger(n))return String(n);
+        for(let q=2;q<=100;q++){
+          const p=Math.round(n*q);
+          if(p&&Math.abs(n-p/q)<=Number.EPSILON*4*Math.abs(n))
+            return (p<0?'-':'')+'\\frac{'+Math.abs(p)+'}{'+q+'}';
+        }
+        const short=Number(n.toPrecision(7));
+        if(short!==n)approximate=true;
+        return String(short).replace(/e([+-]?\d+)/,'\\times 10^{$1}');
+      }
+      function sum(values){
+        return values.map((n,j)=>{
+          if(!n)return '';
+          const power=values.length-1-j;
+          const coeff=power&&Math.abs(n)===1?'':num(Math.abs(n));
+          return (n<0?'-':'+')+coeff+(power?'x'+(power>1?'^{'+power+'}':''):'');
+        }).join('').replace(/^\+/,'')||'0';
+      }
+      const [type,a,b,h,k]=curve;
+      let rhs;
+      if(type==='poly')rhs=sum(curve.slice(1));
+      else{
+        const arg=(b===1?'':b===-1?'-':num(b))+(h?'('+sum([1,-h])+')':'x');
+        const base={abs:'|'+arg+'|',inv:'\\frac{1}{'+arg+'}',sqrt:'\\sqrt{'+arg+'}',exp:'e^{'+arg+'}'}[type]||'\\'+type+'('+arg+')';
+        rhs=a?(a===1?'':a===-1?'-':num(a))+base+(k?(k>0?'+':'')+num(k):''):num(k);
+      }
+      return [approximate?'\\approx':'=',rhs];
     }
     function renderEvaluationMarkdown(markdown){
       const escape=value=>value.replace(/[&<>\"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[char]));

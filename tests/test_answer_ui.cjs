@@ -80,6 +80,9 @@ test('graph legend respects names, unnamed curves and legacy or unsafe labels',(
   const draw=labels=>render('@graph '+JSON.stringify({x:[-2,2],y:[-4,4],
     curves:[['poly',1,0],['poly',0],['poly',1]],labels}));
   const mixed=draw(['P(x)',null,'f′(x)']);
+  assert.doesNotMatch(mixed,/━/);
+  assert.match(mixed,/<figcaption[^>]*overflow-x:auto;overflow-y:hidden/);
+  assert.doesNotMatch(mixed,/<div[^>]*overflow-x:auto/);
   assert.match(mixed,/P\(x\) = x/);
   assert.match(mixed,/y = 0/);
   assert.match(mixed,/f'\(x\) = 1/);
@@ -121,9 +124,16 @@ test('symbolic comparison sketches use contact order without a solved coordinate
   assert.match(label,/x = a/);
   assert.match(label,/2중근/);
   const ys=[...label.matchAll(/[ML][0-9]+\.[0-9]+ ([0-9]+\.[0-9]+)/g)].map(m=>Number(m[1]));
-  assert.equal(ys.length,301);
-  assert.ok(ys[90]>124&&ys[100]===124&&ys[110]>124);
-  assert.ok(ys[190]>124&&ys[200]===124&&ys[210]<124);
+  const contacts=ys.flatMap((v,i)=>v===124?[i]:[]);
+  const first=contacts[0],last=contacts.at(-1);
+  assert.ok(ys[first-10]>124&&ys[first+10]>124);
+  assert.ok(ys[last-10]>124&&ys[last+10]<124);
+  // The tails of a positive cubic steepen away from its two stationary points.
+  assert.ok(ys[0]-ys[5]>ys[5]-ys[10]);
+  assert.ok(ys.at(-6)-ys.at(-1)>ys.at(-11)-ys.at(-6));
+  const distinct=ys.filter((v,i)=>v!==ys[i-1]);
+  const turns=distinct.slice(1,-1).filter((y,i)=>(y-distinct[i])*(distinct[i+2]-y)<0);
+  assert.equal(turns.length,2);
   for(const roots of [[['b',3],['a',2]],[['<img>',1]],[['4',1],['1',1]],[['a',1],['a',1]]])
     assert.match(sketch(roots),/data-graph-error/);
 });
@@ -132,4 +142,25 @@ test('legend accepts supported matching roots and trigonometric expressions',()=
     const graph=render('@graph '+JSON.stringify({x:[0,2],y:[-2,3],curves:[c],formulas:[formula]}));
     assert.ok(graph.includes('\\(y = '+formula+'\\)'),formula);
   }
+});
+test('009 blocks inconsistent coordinates and directly evaluates shifted products',()=>{
+  const plot=(curve,points)=>render('@graph '+JSON.stringify({x:[-4,7],y:[-5,16],curves:[curve,['poly',12]],points}));
+  const wrong=['poly',1/3,-1,-8,56/3], product=['factored',1/3,12,-2,-2,5];
+  const points=[[-2,12],[5,12],[1,0],[4,0]];
+  assert.doesNotMatch(plot(wrong,points),/<svg/);
+  assert.doesNotMatch(plot(wrong,[[-2,12,[0,1]]]),/<svg/);
+  const graph=plot(product,[[-2,12,[0,1]],[5,12,[0,1]],[1,0,[0]],[4,0]]);
+  assert.match(graph,/<svg/);
+  assert.ok(graph.includes('\\frac{1}{3}(x+2)^{2}(x-5)+12'));
+  for(const ids of [[],[2],[0,1],[0,0],['0']])assert.doesNotMatch(plot(product,[[1,0,ids]]),/<svg/);
+  for(const c of [['factored',0,1,2],['factored',1,2],['factored',1,0,1,2,3,4,5]])assert.doesNotMatch(plot(c,[]),/<svg/);
+});
+test('point mismatch preserves text and suppresses only the inconsistent graph',()=>{
+  const data={x:[-2,2],y:[-4,4],curves:[['poly',1,0]]};
+  const draw=v=>'@graph '+JSON.stringify({...data,points:[[1,v]]});
+  const result=render(['앞 문장',draw(2),'뒤 문장',draw(1)].join('\n'));
+  assert.match(result,/앞 문장.*그래프 출력에 오류가 있어 생략했습니다\..*뒤 문장/s);
+  assert.equal(result.match(/<svg/g).length,1);
+  assert.match(diagram(['factored',1,0,0,0,0,0],[[1,1]]),/<svg/);
+  assert.doesNotMatch(diagram(['sqrt',1,1,0,0],[[-1,0]]),/<svg/);
 });

@@ -1197,19 +1197,24 @@
       if(bottom<=0&&top>=0)svg+='<path stroke="#52645d" d="M54 '+Y(0)+'H554"/>';
       if(left<=0&&right>=0)svg+='<path stroke="#52645d" d="M'+X(0)+' 35V285"/>';
       svg+='<text x="564" y="285">x</text><text x="51" y="23">y</text>';
-      const legend=[];
+      const legend=[],evaluators=[];
       curves.forEach((c,i)=>{
-        if(!Array.isArray(c)||c.length<2||c.length>6||!c.slice(1).every(numeric))throw Error();
+        if(!Array.isArray(c)||c.length<2||c.length>(c[0]==='factored'?7:6)||!c.slice(1).every(numeric))throw Error();
         const [type,a,b,h,k]=c;
         if(typeof type!=='string')throw Error();
         let f;
-        if(type!=='poly'){
+        if(type==='factored'){
+          if(!a||c.length<4)throw Error();
+          const roots=c.slice(3);
+          f=v=>roots.reduce((acc,r)=>acc*(v-r),a)+b;
+        }else if(type!=='poly'){
           const functions={abs:Math.abs,sqrt:Math.sqrt,inv:v=>1/v,exp:Math.exp,ln:Math.log,sin:Math.sin,cos:Math.cos};
           if(c.length!==5||!Object.hasOwn(functions,type)||!b)throw Error();
           f=v=>a*functions[type](b*(v-h))+k;
         }
         const poly=type==='poly'?c.slice(1):null;
         if(poly)f=v=>poly.reduce((s,n)=>s*v+n,0);
+        evaluators.push(f);
         let d='',prev=null;
         for(let j=0;j<=1000;j++){
           const v=left+(right-left)*j/1000,z=f(v);
@@ -1234,16 +1239,28 @@
         const name=typeof names[i]==='string'?names[i].trim().replace(/\^\{-1\}|\^-1/g,'⁻¹'):'';
         const lhs=/^[\p{L}\p{M}\p{N}_′″'()·∘+−⁻, .\-]{1,48}$/u.test(name)?name:'y';
         const lhsTex=lhs.replace(/⁻¹/g,'^{-1}').replace(/′/g,"'").replace(/″/g,"''").replace(/∘/g,'\\circ ');
-        legend.push('<div style="color:'+colors[i]+';overflow-x:auto;padding:5px 0;white-space:nowrap">━ \\('+lhsTex+' '+operator+' '+formula+'\\)</div>');
+        legend.push('<div style="color:'+colors[i]+';padding:5px 0;white-space:nowrap">\\('+lhsTex+' '+operator+' '+formula+'\\)</div>');
       });
       for(const p of points){
-        if(!Array.isArray(p)||p.length!==2||!p.every(numeric))throw Error();
-        const [u,v]=p;
+        if(!Array.isArray(p)||![2,3].includes(p.length)||!p.slice(0,2).every(numeric))throw Error();
+        const [u,v,ids]=p;
+        // Legacy coordinates have no curve binding. Explicit intersections must match every listed curve.
+        const matches=f=>{
+          const z=f(u);
+          return Number.isFinite(z)&&Math.abs(z-v)<=1e-7*Math.max(1,Math.abs(v));
+        };
+        if(ids===undefined){
+          if(!evaluators.some(matches))throw Error('point-mismatch');
+        }else{
+          if(!Array.isArray(ids)||!ids.length||ids.length>evaluators.length||new Set(ids).size!==ids.length||
+             !ids.every(i=>Number.isInteger(i)&&i>=0&&i<evaluators.length))throw Error();
+          if(!ids.every(i=>matches(evaluators[i])))throw Error('point-mismatch');
+        }
         if(u<left||u>right||v<bottom||v>top)throw Error();
         const a=X(u),b=Y(v);
         svg+='<circle cx="'+a+'" cy="'+b+'" r="4" fill="#152d26"/><text text-anchor="middle" x="'+clamp(a,100,500)+'" y="'+(b-9)+'" stroke="white" stroke-width="3" paint-order="stroke">('+fmt(u)+', '+fmt(v)+')</text>';
       }
-      return '<figure style="margin:16px auto;max-width:600px"><svg role="img" aria-label="함수 그래프" viewBox="0 0 600 326" style="width:100%;font-size:13px;fill:#30483e">'+svg+'</svg><figcaption style="text-align:center">'+legend.join('')+'</figcaption></figure>';
+      return '<figure style="margin:16px auto;max-width:600px"><svg role="img" aria-label="함수 그래프" viewBox="0 0 600 326" style="width:100%;font-size:13px;fill:#30483e">'+svg+'</svg><figcaption style="text-align:center;overflow-x:auto;overflow-y:hidden;padding-block:4px">'+legend.join('')+'</figcaption></figure>';
     }
     // A sign sketch uses root order and multiplicities only. The horizontal
     // baseline represents zero of the difference, not the original x-axis.
@@ -1259,20 +1276,35 @@
         if(Number(v)<=last)throw Error();
         last=Number(v);
       }
-      const center=124,spacing=520/(roots.length+1);
-      // Draw a continuous representative with the stated contacts. A monotone
-      // vertical compression preserves the signs without inventing extra zeros.
-      const value=t=>roots.reduce((a,r,j)=>a*(t-j-1)**r[1],sign);
-      let path='';
-      for(let i=0;i<=(roots.length+1)*100;i++){
-        const t=i/100,z=value(t);
-        const height=85*z/Math.hypot(z,0.35);
-        path+=(i?'L':'M')+(40+t*spacing).toFixed(2)+' '+(center-height).toFixed(2);
+      // A single affine scale preserves polynomial degree, inflections and tangencies.
+      const center=124;
+      const value=t=>roots.reduce((a,r,j)=>a*(t-j)**r[1],sign);
+      const end=roots.length-1;
+      let peak=0;
+      for(let j=0;j<=300;j++)peak=Math.max(peak,Math.abs(value(end*j/300)));
+      const scale=end?62/peak:94;
+      // Outside the extreme roots |value| grows monotonically. Crop the x range
+      // where each tail reaches the frame instead of flattening the y values.
+      function edge(start,direction){
+        let lo=0,hi=1;
+        while(Math.abs(value(start+direction*hi))*scale<94)hi*=2;
+        for(let j=0;j<36;j++){
+          const mid=(lo+hi)/2;
+          if(Math.abs(value(start+direction*mid))*scale<94)lo=mid;
+          else hi=mid;
+        }
+        return start+direction*hi;
       }
+      const left=edge(0,-1),right=edge(end,1);
+      const X=t=>40+520*(t-left)/(right-left);
+      const samples=Array.from({length:301},(_,j)=>left+j*(right-left)/300);
+      roots.forEach((_,j)=>samples.push(j));
+      const path=samples.sort((a,b)=>a-b).map((t,i)=>
+        (i?'L':'M')+X(t).toFixed(2)+' '+(center-scale*value(t)).toFixed(2)).join('');
       let svg='<path stroke="#b44827" stroke-width="2" d="M30 124H570"/>'+
         '<path stroke="#156754" fill="none" stroke-width="3" d="'+path+'"/>';
       roots.forEach(([name,m],j)=>{
-        const x=40+(j+1)*spacing;
+        const x=X(j);
         svg+='<circle fill="#153d31" cx="'+x+'" cy="124" r="4"/>'+
           '<path stroke="#879d95" stroke-dasharray="4 4" d="M'+x+' 131V214"/>'+
           '<text x="'+x+'" y="234" text-anchor="middle">x = '+name+'</text>'+
@@ -1281,7 +1313,7 @@
       return '<figure style="margin:16px auto;text-align:center;max-width:600px">'+
         '<figcaption>교점 개형 · 실제 축척 아님</figcaption>'+
         '<svg role="img" aria-label="교점과 근의 중복도" viewBox="0 0 600 270" style="width:100%;font-size:15px;fill:#30483e">'+svg+'</svg>'+
-        '<div style="color:#156754">━ '+lhs+' − ('+baseline+')</div><div style="color:#b44827">━ 0 (두 값이 같은 지점)</div></figure>';
+        '<div style="color:#156754">'+lhs+' − ('+baseline+')</div><div style="color:#b44827">0 (두 값이 같은 지점)</div></figure>';
     }
     // Accept only a small arithmetic subset of TeX. Check against the plotted
     // function, never execute a supplied expression as JavaScript.
@@ -1386,6 +1418,15 @@
       const [type,a,b,h,k]=curve;
       let rhs;
       if(type==='poly')rhs=sum(curve.slice(1));
+      else if(type==='factored'){
+        const counts=new Map();
+        for(const r of curve.slice(3))counts.set(r,(counts.get(r)||0)+1);
+        rhs=a===1?'':a===-1?'-':num(a);
+        for(const [r,n] of counts){
+          rhs+=(r?'('+sum([1,-r])+')':'x')+(n>1?'^{'+n+'}':'');
+        }
+        if(b)rhs+=(b<0?'-':'+')+num(Math.abs(b));
+      }
       else{
         const arg=(b===1?'':b===-1?'-':num(b))+(h?'('+sum([1,-h])+')':'x');
         const base={abs:'|'+arg+'|',inv:'\\frac{1}{'+arg+'}',sqrt:'\\sqrt{'+arg+'}',exp:'e^{'+arg+'}'}[type]||'\\'+type+'('+arg+')';
@@ -1405,7 +1446,11 @@
           try{
             if(blocks.filter(b=>b.startsWith('<figure')).length>=3)throw Error();
             blocks.push(answerGraph(line.trim().slice(7)));
-          }catch{blocks.push('<p data-graph-error>그래프 형식을 확인해 주세요.</p>')}
+          }catch(error){
+            blocks.push(error.message==='point-mismatch'
+              ?'<p data-graph-error>그래프 출력에 오류가 있어 생략했습니다.</p>'
+              :'<p data-graph-error>그래프 형식을 확인해 주세요.</p>');
+          }
           continue;
         }
         if(line.trim()==='$$'){

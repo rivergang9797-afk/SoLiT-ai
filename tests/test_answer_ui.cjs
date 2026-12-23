@@ -51,3 +51,28 @@ test('rejects executable strings, oversized coefficients and broken records',()=
     assert.match(bad,/data-graph-error/);assert.doesNotMatch(bad,/<script|<svg/);
   }
 });
+
+test('health panel collapses on recovery and only lists problems during incidents',async()=>{
+  const element=()=>({style:{},append(...nodes){this.children=nodes},replaceChildren(...nodes){this.children=nodes},
+    getAttribute(k){return this[k]},setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]}});
+  const nodes={},document={createElement:element,getElementById:id=>nodes[id]??=element()};
+  const rows='netlify database auth edge worker worker_stt queue drive drive_cleanup drive_roundtrip gemini worker_gemini sheets local'.split(' ')
+    .map(component=>({component,status:component==='local'?'offline':'operational',checked_at:new Date().toISOString()}));
+  const result={data:rows};
+  const code=html.slice(html.indexOf('let lastSystemHealthRead='),html.indexOf('function reviewLabel('));
+  const {load,toggle}=vm.runInNewContext(code+';({load:()=>loadSystemHealth(true),toggle:toggleHealthList})',
+    {document,teacherIsAdmin:true,lastAuthUserId:'admin',authClient:{from:()=>({select:async()=>result})}});
+  await load();
+  const list=nodes['system-health-list'],button=nodes['health-toggle'];
+  assert.equal(nodes['system-health-summary'].textContent,'전체 정상');
+  assert.equal(list.hidden,true);
+  toggle();await load();assert.equal(list.hidden,false);
+  assert.equal(button['aria-expanded'],'true');
+  rows[0].status='offline'; rows[1].status='degraded';rows[2].checked_at=null;
+  await load();toggle();
+  assert.equal(list.hidden,false);assert.equal(button.disabled,true);
+  assert.deepEqual(list.children.map(row=>row.children[0].children[0].textContent),['웹사이트','Supabase DB','Supabase Auth']);
+  rows[0].status=rows[1].status='operational';rows[2].checked_at=new Date().toISOString();
+  await load();assert.equal(list.hidden,true);
+  result.error=true;await load();assert.match(nodes['system-health-summary'].textContent,/불러오지/);
+});

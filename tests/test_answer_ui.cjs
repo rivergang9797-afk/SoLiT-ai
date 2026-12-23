@@ -23,3 +23,31 @@ test('legacy answers, failed jobs and unavailable results',async()=>{
 test('inline app scripts compile',()=>{
   for(const m of html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g))new Function(m[1]);
 });
+
+test('immediate AI response and review labels',async()=>{
+  const wait=make(async()=>({data:{status:'answered',answer:'AI'}}));
+  assert.equal((await wait({jobId:'id'})).answer,'AI');
+  const label=vm.runInNewContext(html.slice(html.indexOf('function reviewLabel('),html.indexOf('function reviewControls('))+';reviewLabel');
+  assert.match(label({}),/검수 전/);
+  assert.match(label({reviewed_at:1}),/검수 완료/);
+  assert.match(label({modified:true,reviewed_at:1}),/수정/);
+});
+const render=vm.runInNewContext(html.slice(html.indexOf('function answerGraph('),html.indexOf('function revealGeneratedAnswer('))+';renderEvaluationMarkdown');
+const diagram=(curve,points=[])=>render('@graph '+JSON.stringify({x:[-2,2],y:[-4,4],curves:[curve],points}));
+test('cubic extrema and supported curves render finite SVG geometry',()=>{
+  const cubic=diagram(['poly',1,0,-3,0],[[-1,2],[1,-2]]);
+  assert.match(cubic,/cx="179" cy="97.5"/);
+  assert.match(cubic,/cx="429" cy="222.5"/);
+  for(const f of ['exp','ln','abs','sqrt','inv','sin','cos']){
+    const svg=diagram([f,1,1,0,0]);
+    assert.match(svg,/<svg/);assert.doesNotMatch(svg,/NaN|Infinity/);
+  }
+  assert.match(diagram(['poly',0]),/M54.00 160.00L54.50 160.00/);
+  const inv=diagram(['inv',0.001,1,0.001,0]);
+  assert.doesNotMatch(inv,/M304\.00 [\d.]+L304\.50 /);
+});
+test('rejects executable strings, oversized coefficients and broken records',()=>{
+  for(const bad of [diagram(['poly','<script>']),diagram(['cos',1,0,1,2]),diagram(['poly',1e20]),render('@graph {bad}')]){
+    assert.match(bad,/data-graph-error/);assert.doesNotMatch(bad,/<script|<svg/);
+  }
+});

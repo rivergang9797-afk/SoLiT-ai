@@ -66,7 +66,11 @@ flowchart TD
     Queue -->|즉시 호출| Modal[Modal 답변 워커]
     Modal --> Gemini[Gemini]
     Gemini --> DB[Supabase 답변 저장]
-    DB --> Answer[단계별 해설]
+    DB --> Answer[즉시 제공 · AI 해설과 함수 그래프]
+    Answer --> Report[학생 오류 신고]
+    Report --> Review[담당 강사 검수 및 수정]
+    Report --> Admin[관리자 신고함]
+    Review --> DB
 ```
 
 1. **강의 분석** — Supabase에 등록된 분석 작업을 VESSL 또는 Mac 워커가 가져옵니다. 영상은 음성 전사와 판서 프레임 추출을, 음성은 전사를 수행합니다. 사진과 PDF는 원본을 사용합니다. Gemini가 자료에서 강의 프로필을 만들고, 별도 검토 단계에서 개념의 표현과 적용 조건을 점검합니다.

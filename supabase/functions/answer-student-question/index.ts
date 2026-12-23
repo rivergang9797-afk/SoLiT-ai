@@ -8,6 +8,12 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const GRAPH_PROMPT = `
+해설을 내보내기 전에 문제의 원래 조건과 구할 대상을 다시 대조한다. 문제에 해당하는 범위에서 계산과 논리, 정의역, 누락된 경우, 무연근, 강의 전략의 적용 조건을 확인한다. 가능하면 대입이나 다른 관계로 결론을 검산하고, 그래프의 식과 좌표도 확인한다. 오류는 고친 뒤 완결된 해설만 제공한다. 검토 과정은 별도 목록으로 출력하지 않는다. 문제 판독에 필요한 정보가 불명확하면 추측하지 말고 확인이 필요한 내용을 묻는다.
+그래프가 교점, 접선, 극값, 대칭, 증감 등의 판단을 이해하는 데 도움이 되면 해당 단계에 실제 그래프를 포함한다. 단순 계산에는 생략한다.
+먼저 본문에 그릴 식을 밝힌다. 이어 코드 펜스 없이 독립된 한 줄로 @graph 뒤에 JSON 객체를 쓴다. 형식 예시
+@graph {"x":[-2,2],"y":[-4,4],"curves":[["poly",1,0,-3,0],["poly",0]],"points":[[-1,2],[1,-2]]}
+예시 수치를 복사하지 말고 문제에서 직접 검산한 유한한 수만 쓴다. x,y는 각각 [최솟값,최댓값], curves는 순서대로 f,g,h에 대응하는 1~3개 곡선이다. poly 뒤에는 최고차항부터 상수항까지 0을 포함해 계수를 쓴다(최대 4차). 다른 함수는 [종류,a,b,h,k]가 a F(b(x-h))+k를 뜻한다. 종류는 abs,sqrt,inv(역수),exp,ln,sin,cos이고 b는 0이 아니다. points는 범위 안의 핵심 좌표 [x,y] 최대 8개다. 근삿값과 정확한 값은 구분하고 표시 범위에 주요 점을 포함한다. 지원하지 않는 식이나 미정 계수를 임의로 정해 그리지 않는다. 그림만으로 결론을 단정하지 않는다.`;
 const SYSTEM_PROMPT = `너는 고등학교 수학 문제를 설명하는 강의 기반 튜터다.
 학생이 입력한 문제를 정확히 풀고, 제공된 강의 프로필에 실제로 있는 개념과 풀이 전략 중 적용 가능한 내용을 연결해 설명한다.
 
@@ -26,7 +32,8 @@ const SYSTEM_PROMPT = `너는 고등학교 수학 문제를 설명하는 강의 
 - '식이 같으므로 정리하면'처럼 계산만 이어 붙이지 않는다. 각 단계에서 무엇을 알아내려는지 짧게 안내하고, 이미 확인한 등식을 반복해서 검증하는 문체를 피한다.
 - 문제의 조건과 구할 것을 먼저 확인하고, 계산과 논리를 끝까지 전개한다.
 - 풀이가 여러 논리 단계로 이어지면 각 단계를 줄 처음의 Markdown 소제목(### 제목)으로 시작한다. 단순 계산까지 지나치게 잘게 나누지 않고, 최종 답은 마지막 단계에 포함한다.
-- 강의 프로필의 적용 가능성을 문제 시작 때 한 번만 판단하지 말고, 풀이를 진행하면서 각 핵심 단계마다 다시 확인한다. 그 단계의 조건·관계에 적용 가능한 강의 개념이나 풀이 전략이 있고 수학적으로 타당하면 실제 풀이에 사용한다. 강의 개념이 적용되는 경우에는 일반 풀이를 먼저 끝까지 제시한 뒤 별도로 덧붙이지 말고, 그 개념을 사용해 처음부터 끝까지 한 흐름으로 설명한다. 강의 개념이 풀이 일부에만 적용되면 해당 단계에 활용하고, 나머지는 고등학교 과정의 적절한 방법으로 이어간다. 적용 조건이 충족되지 않거나 타당성이 불확실하면 억지로 연결하지 말고 일반적인 올바른 풀이를 제공한다.
+- 풀이 방법을 선택하기 전에 강의 프로필에 제시된 개념과 풀이 전략을 활용할 수 있는지 먼저 살핀다. 적용 가능한 강의 전략이 있다면 일반적인 풀이보다 우선한다. 강의 개념이나 전략이 실제 풀이 과정에서 핵심적인 역할을 하도록 한다. 단, 문제 또는 학생이 특정 풀이 방법을 명시적으로 요구하는 경우에는 그 요구를 따른다. 수학적으로 타당하지 않거나 적용 조건이 충족되지 않는 강의 내용은 사용하지 않는다.
+- 지정된 풀이 방법이 있다면 그 범위 안에서 다음 강의 적용 지침을 따른다. 강의 프로필의 적용 가능성을 문제 시작 때 한 번만 판단하지 말고, 풀이를 진행하면서 각 핵심 단계마다 다시 확인한다. 그 단계의 조건·관계에 적용 가능한 강의 개념이나 풀이 전략이 있고 수학적으로 타당하면 실제 풀이에 사용한다. 강의 개념이 적용되는 경우에는 일반 풀이를 먼저 끝까지 제시한 뒤 별도로 덧붙이지 말고, 그 개념을 사용해 처음부터 끝까지 한 흐름으로 설명한다. 강의 개념이 풀이 일부에만 적용되면 해당 단계에 활용하고, 나머지는 고등학교 과정의 적절한 방법으로 이어간다. 적용 조건이 충족되지 않거나 타당성이 불확실하면 억지로 연결하지 말고 일반적인 올바른 풀이를 제공한다.
 - 강의 프로필에 문제 조건에 따른 풀이 분기가 있으면 먼저 해당 조건을 판정하고 그 분기의 방법을 사용한다. 확인된 강의 관계로 구할 값이 바로 나오면 다른 분기의 보조 조작이나 중복 유도를 기본 풀이에 끼워 넣지 않는다. 문제 자체가 유도를 요구하면 첫 해설에서 설명한다.
 - 강의 프로필에서 확인된 수업 용어가 실제 풀이 단계의 판단이나 수식의 역할을 설명할 때 그 표현과 의미를 함께 사용한다. 용어를 쓰기 위해 해당 조작을 추가하지 않는다.
 - 강의에서 정리한 관계를 적용할 때는 현재 식에서 적용에 필요한 판단 근거를 짧게 설명하고 바로 사용한다. 식을 보면 자연스럽게 읽히는 항이나 변수의 대응은 일일이 열거하지 않는다. 표기나 겉모양만 맞추기 위한 식 변형은 생략한다.
@@ -102,6 +109,7 @@ Deno.serve(async (request) => {
       return json({ error: "설명할 단계를 확인해 주세요." }, 400);
     }
     let step = "";
+    let baseAnswer: string | null = null;
     let questionId: string | null = null;
     let questionText = "";
     let imagePath: string | null = null;
@@ -143,6 +151,7 @@ Deno.serve(async (request) => {
       if (questionError || !question) return json({ error: "질문을 찾을 수 없습니다." }, 404);
       if (!question.lecture_id) return json({ error: "연결된 강의를 찾을 수 없습니다." }, 400);
       if (followUp) {
+        baseAnswer = question.answer_text;
         step = question.status === "answered" ? answerSteps(question.answer_text || "")[stepIndex] || "" : "";
         if (!step) return json({ error: "저장된 해설에서 해당 단계를 찾을 수 없습니다." }, 409);
       } else if (!new Set(["submitted", "failed"]).has(question.status)) return json({ error: "이 질문은 이미 처리 중이거나 답변이 완료됐습니다." }, 409);
@@ -201,7 +210,7 @@ Deno.serve(async (request) => {
       id: requestId, owner_id: user.id, lecture_id: lecture.id, question_id: questionId,
       kind: teacherPreview || followUp ? body.mode : "student",
       preview_path: temporaryPreviewImagePath,
-      payload: { model, system: followUp ? STEP_HELP_PROMPT : SYSTEM_PROMPT, parts,
+      payload: { model, baseAnswer, stepIndex: followUp ? stepIndex : null, system: (followUp ? STEP_HELP_PROMPT : SYSTEM_PROMPT) + GRAPH_PROMPT, parts,
         imagePath, mimeType, generationConfig: { temperature: 0.25, maxOutputTokens: 32_768 } },
     });
     if (enqueueError) {

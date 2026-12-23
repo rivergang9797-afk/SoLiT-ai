@@ -76,3 +76,20 @@ test('health panel collapses on recovery and only lists problems during incident
   await load();assert.equal(list.hidden,true);
   result.error=true;await load();assert.match(nodes['system-health-summary'].textContent,/불러오지/);
 });
+test('graph legend respects names, unnamed curves and legacy or unsafe labels',()=>{
+  const draw=labels=>render('@graph '+JSON.stringify({x:[-2,2],y:[-4,4],
+    curves:[['poly',1,0],['poly',0],['poly',1]],labels}));
+  const mixed=draw(['P(x)',null,'f′(x)']);
+  assert.match(mixed,/P\(x\) = x/);
+  assert.match(mixed,/y = 0/);
+  assert.match(mixed,/f′\(x\) = 1/);
+  assert.match(draw(),/y = x/);
+  assert.doesNotMatch(draw(['X']),/X = /);
+  assert.doesNotMatch(draw(['<script>',null,null]),/<script>/);
+});
+test('derived function legends keep the source symbol and composition order',()=>{
+  for(const name of ["f'(x)",'f′(x)','P″(x)','f⁻¹(x)','f^-1(x)','f^{-1}(x)','(f∘g)(x)','(g∘f)(x)','g(f(x))']){
+    const graph=render('@graph '+JSON.stringify({x:[-1,1],y:[-1,1],curves:[['poly',1,0]],labels:[name]}));
+    assert.ok(graph.includes((name.includes('^')?'f⁻¹(x)':name)+' = x'),name);
+  }
+});

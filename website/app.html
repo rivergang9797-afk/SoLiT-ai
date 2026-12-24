@@ -1171,7 +1171,10 @@
     // One bounded data record per diagram. Never execute model expressions.
     function answerGraph(raw){
       const graph=JSON.parse(raw);
-      if(graph.mode==='roots')return rootSketch(graph);
+      const example=graph.example===true;
+      if(graph.example!==undefined&&typeof graph.example!=='boolean')throw Error();
+      const notice=example?'<strong style="display:block;text-align:center;margin-bottom:8px">※ 예시 그래프입니다. 설명을 위해 가정한 값은 문제에서 구한 값이 아닙니다.</strong>':'';
+      if(graph.mode==='roots')return rootSketch(graph,notice);
       const {x,y,curves,points=[],labels,formulas}=graph;
       const numeric=v=>Number.isFinite(v)&&Math.abs(v)<=1e6;
       const range=a=>Array.isArray(a)&&a.length===2&&a.every(numeric)&&a[1]-a[0]>=0.001;
@@ -1184,12 +1187,12 @@
       const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
       const fmt=v=>Number(v.toPrecision(5));
       let svg='<rect width="600" height="326" rx="14" fill="#f8faf9"/>';
-      for(const tick of graphTicks(left,right,Math.max(Math.abs(left),Math.abs(right))>=1000?6:11)){
+      if(!example)for(const tick of graphTicks(left,right,Math.max(Math.abs(left),Math.abs(right))>=1000?6:11)){
         const a=X(tick);
         svg+='<path stroke="#d9e3de" d="M'+a+' 35V285"/>'+
           '<text x="'+a+'" y="306" text-anchor="middle">'+tick+'</text>';
       }
-      for(const tick of graphTicks(bottom,top,6)){
+      if(!example)for(const tick of graphTicks(bottom,top,6)){
         const b=Y(tick);
         svg+='<path stroke="#d9e3de" d="M54 '+b+'H554"/>'+
           '<text x="49" y="'+(b+4)+'" text-anchor="end">'+tick+'</text>';
@@ -1239,6 +1242,11 @@
         const name=typeof names[i]==='string'?names[i].trim().replace(/\^\{-1\}|\^-1/g,'⁻¹'):'';
         const lhs=/^[\p{L}\p{M}\p{N}_′″'()·∘+−⁻, .\-]{1,48}$/u.test(name)?name:'y';
         const lhsTex=lhs.replace(/⁻¹/g,'^{-1}').replace(/′/g,"'").replace(/″/g,"''").replace(/∘/g,'\\circ ');
+        if(example){
+          const title=/^[a-zA-Zα-ωΑ-Ω′″'()∘⁻¹]+$/u.test(name)?name:'곡선 '+(i+1);
+          legend.push('<div style="color:'+colors[i]+'">'+title+'</div>');
+          return;
+        }
         legend.push('<div style="color:'+colors[i]+';padding:5px 0;white-space:nowrap">\\('+lhsTex+' '+operator+' '+formula+'\\)</div>');
       });
       for(const p of points){
@@ -1258,13 +1266,17 @@
         }
         if(u<left||u>right||v<bottom||v>top)throw Error();
         const a=X(u),b=Y(v);
+        if(example){
+          svg+='<circle cx="'+a+'" cy="'+b+'" r="4" fill="#152d26"/>';
+          continue;
+        }
         svg+='<circle cx="'+a+'" cy="'+b+'" r="4" fill="#152d26"/><text text-anchor="middle" x="'+clamp(a,100,500)+'" y="'+(b-9)+'" stroke="white" stroke-width="3" paint-order="stroke">('+fmt(u)+', '+fmt(v)+')</text>';
       }
-      return '<figure style="margin:16px auto;max-width:600px"><svg role="img" aria-label="함수 그래프" viewBox="0 0 600 326" style="width:100%;font-size:13px;fill:#30483e">'+svg+'</svg><figcaption style="text-align:center;overflow-x:auto;overflow-y:hidden;padding-block:4px">'+legend.join('')+'</figcaption></figure>';
+      return '<figure style="margin:16px auto;max-width:600px">'+notice+'<svg role="img" aria-label="함수 그래프" viewBox="0 0 600 326" style="width:100%;font-size:13px;fill:#30483e">'+svg+'</svg><figcaption style="text-align:center;overflow-x:auto;overflow-y:hidden;padding-block:4px">'+legend.join('')+'</figcaption></figure>';
     }
     // A sign sketch uses root order and multiplicities only. The horizontal
     // baseline represents zero of the difference, not the original x-axis.
-    function rootSketch({roots,sign,lhs,baseline}){
+    function rootSketch({roots,sign,lhs,baseline},notice=''){
       const safe=v=>typeof v==='string'&&/^[\p{L}\p{M}\p{N}_′″'()·∘+−⁻, .\-/]{1,40}$/u.test(v)&&v.trim();
       if(!safe(lhs)||!safe(baseline)||![1,-1].includes(sign)||!Array.isArray(roots)||
         !roots.length||roots.length>4||roots.some(r=>!Array.isArray(r)||r.length!==2||
@@ -1310,7 +1322,7 @@
           '<text x="'+x+'" y="234" text-anchor="middle">x = '+name+'</text>'+
           '<text x="'+x+'" y="255" text-anchor="middle" fill="#48655c">'+(m===1?'단순근':m+'중근')+'</text>';
       });
-      return '<figure style="margin:16px auto;text-align:center;max-width:600px">'+
+      return '<figure style="margin:16px auto;text-align:center;max-width:600px">'+notice+
         '<figcaption>교점 개형 · 실제 축척 아님</figcaption>'+
         '<svg role="img" aria-label="교점과 근의 중복도" viewBox="0 0 600 270" style="width:100%;font-size:15px;fill:#30483e">'+svg+'</svg>'+
         '<div style="color:#156754">'+lhs+' − ('+baseline+')</div><div style="color:#b44827">0 (두 값이 같은 지점)</div></figure>';
@@ -1444,7 +1456,6 @@
         if(!inMath&&line.trim().startsWith('@graph ')){
           flushParagraph();flushList();
           try{
-            if(blocks.filter(b=>b.startsWith('<figure')).length>=3)throw Error();
             blocks.push(answerGraph(line.trim().slice(7)));
           }catch(error){
             blocks.push(error.message==='point-mismatch'

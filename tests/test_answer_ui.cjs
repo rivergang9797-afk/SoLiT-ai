@@ -164,3 +164,21 @@ test('point mismatch preserves text and suppresses only the inconsistent graph',
   assert.match(diagram(['factored',1,0,0,0,0,0],[[1,1]]),/<svg/);
   assert.doesNotMatch(diagram(['sqrt',1,1,0,0],[[-1,0]]),/<svg/);
 });
+
+test('example graphs hide numeric formulas, axis ticks and point coordinates',()=>{
+  const plot={example:true,x:[-2,2],y:[-5,5],curves:[['poly',3.75,0]],labels:['f(x)'],points:[[1,3.75]]};
+  for(const formulas of [undefined,['3.75x']]){
+    const output=render('@graph '+JSON.stringify({...plot,formulas}));
+    assert.match(output,/<strong[^>]*>※ 예시 그래프입니다.*<\/strong><svg/);
+    assert.match(output,/<circle/);
+    const visible=output.replace(/<[^>]+>/g,'');
+    assert.match(visible,/f\(x\)/);
+    assert.doesNotMatch(visible,/\d/);
+  }
+});
+test('example sketches are marked and four successive graphs render',()=>{
+  const sketch={example:true,mode:'roots',lhs:'P(x)',baseline:'k',sign:1,roots:[['α',2],['β',1]]};
+  const output=render(Array(4).fill('@graph '+JSON.stringify(sketch)).join('\n'));
+  assert.equal(output.match(/<svg/g)?.length,4);
+  assert.equal(output.match(/예시 그래프입니다/g)?.length,4);
+});

@@ -471,6 +471,16 @@
     #operator-drive-panel{margin-top:16px}
     @media(max-width:800px){.teacher-dashboard-grid{grid-template-columns:minmax(0,1fr)}}
     .answer-step{margin:0 0 14px;padding:14px;border:1px solid #d7dfd6;border-radius:12px;background:#fafaf5}
+    .answer-step{position:relative}
+    .step-question{margin-top:18px;padding:12px;border:1px solid #cadad1;border-radius:12px;background:white}
+    .step-question textarea{display:block;width:100%;min-height:52px;padding:4px;resize:vertical;font:inherit;line-height:1.5;border:none;background:white}
+    .step-send,.step-quote:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+    .step-send small{color:#496357}
+    .step-quote{border-left:3px solid #156754;background:#edf3ed;padding:8px;margin-bottom:8px}
+    .step-quote span{flex:1;overflow-wrap:anywhere;max-height:100px;overflow:auto}
+    .step-quote button{background:none;border:none;font-size:22px;cursor:pointer}
+    .answer-step .step-pick{position:absolute;z-index:5;box-shadow:0 3px 14px #18392830}
+    .answer-step [hidden]{display:none!important}
     .answer-step-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
     .answer-step-help{margin-top:12px;padding:12px;border-left:3px solid #668874;background:#edf3ed}
   </style>
@@ -1320,7 +1330,7 @@
         svg+='<circle fill="#153d31" cx="'+x+'" cy="124" r="4"/>'+
           '<path stroke="#879d95" stroke-dasharray="4 4" d="M'+x+' 131V214"/>'+
           '<text x="'+x+'" y="234" text-anchor="middle">x = '+name+'</text>'+
-          '<text x="'+x+'" y="255" text-anchor="middle" fill="#48655c">'+(m===1?'단순근':m+'중근')+'</text>';
+          '<text x="'+x+'" y="255" text-anchor="middle" fill="#48655c">'+(m===1?'기준선 통과':m+'중근')+'</text>';
       });
       return '<figure style="margin:16px auto;text-align:center;max-width:600px">'+notice+
         '<figcaption>교점 개형 · 실제 축척 아님</figcaption>'+
@@ -1500,6 +1510,45 @@
         writeChunk();
       });
     }
+    // MathJax glyphs may have no selectable text. Preserve the original TeX.
+    function selectedStepText(body,range){
+      const math=new Map();
+      for(const item of window.MathJax?.startup?.document?.getMathItemsWithin?.(body)||[]){
+        math.set(item.typesetRoot,item.math);
+      }
+      const chunks=[];
+      function collect(node){
+        if(!range.intersectsNode(node))return;
+        if(node.nodeType===3){
+          chunks.push(node.data.slice(node===range.startContainer?range.startOffset:0,node===range.endContainer?range.endOffset:undefined));
+        }else if(math.has(node)){
+          chunks.push(' $'+math.get(node)+'$ ');
+        }else if(!node.matches('figure,svg,button')){
+          for(const child of node.childNodes)collect(child);
+          if(node.matches('p,li,h4,br,div'))chunks.push(' ');
+        }
+      }
+      collect(body);
+      return chunks.join('').replace(/\s+/g,' ').trim();
+    }
+    let activeQuoteButton;
+    document.addEventListener('selectionchange',()=>{
+      const selection=window.getSelection();
+      if(selection?.isCollapsed&&activeQuoteButton?.matches(':focus'))return;
+      if(activeQuoteButton)activeQuoteButton.hidden=true;
+      activeQuoteButton=null;
+      if(!selection?.rangeCount||selection.isCollapsed)return;
+      const range=selection.getRangeAt(0);
+      const node=range.commonAncestorContainer;
+      const body=(node.nodeType===1?node:node.parentElement)?.closest('.step-source');
+      const button=body?.parentElement.querySelector('.step-pick');
+      if(!button||button.disabled)return;
+      const rect=range.getBoundingClientRect(),host=body.parentElement.getBoundingClientRect();
+      button.style.top=(rect.bottom-host.top+4)+'px';
+      button.style.left=Math.max(0,Math.min(rect.left-host.left,host.width-155))+'px';
+      button.hidden=false;
+      activeQuoteButton=button;
+    });
     async function showGuidedAnswer(element,answer,requestHelp,prior=[]){
       clearMath(element);
       element.replaceChildren();
@@ -1533,18 +1582,53 @@
           }
         }
         next.addEventListener('click',()=>{
-          actions.remove();status.remove();
+          next.remove();
           if(index+1<steps.length)void showStep(index+1);
         });
-        help.addEventListener('click',async()=>{
-          if(help.disabled)return;
-          next.disabled=true;help.disabled=true;
-          status.hidden=false;status.textContent='보충 설명을 만들고 있습니다…';
+        if(saved||!prior)return;
+        body.classList.add('step-source');
+        const box=document.createElement('div');box.className='step-question';
+        box.innerHTML='<div class="step-quote" hidden><span></span><button type="button" aria-label="선택한 부분 삭제">×</button></div>'+
+          '<textarea rows="2" maxlength="500" aria-label="이 단계에 대해 질문하기" placeholder="어디에서 막혔나요? 해설을 드래그해 질문할 수도 있어요."></textarea>'+
+          '<div class="step-send"><small></small><button class="button primary" type="button" disabled>질문 보내기</button></div>';
+        const quote=box.querySelector('.step-quote'),snippet=quote.querySelector('span');
+        const input=box.querySelector('textarea'),send=box.querySelector('.step-send button'),remove=quote.querySelector('button');
+        box.querySelector('small').textContent=main?'질문과 다시 설명을 합쳐 단계당 1회':'선택한 부분만 보내도 됩니다.';
+        const pick=document.createElement('button');pick.type='button';pick.className='button primary step-pick';
+        pick.textContent='이 부분 질문하기';pick.hidden=true;
+        card.insertBefore(box,actions);card.append(pick);
+        function update(){
+          const specific=!!(input.value.trim()||snippet.textContent);
+          send.disabled=!specific;help.hidden=specific;
+        }
+        input.addEventListener('input',update);
+        remove.onclick=()=>{quote.hidden=true;snippet.textContent='';update();input.focus()};
+        pick.onpointerdown=event=>event.preventDefault();
+        pick.onclick=()=>{
+          const sel=window.getSelection();
+          if(!sel?.rangeCount||!body.contains(sel.getRangeAt(0).commonAncestorContainer))return;
+          const text=selectedStepText(body,sel.getRangeAt(0));
+          pick.hidden=true;sel.removeAllRanges();
+          if(!text||text.length>500){
+            status.hidden=false;status.textContent=text?'500자 이내로 선택해 주세요.':'질문할 문장이나 수식을 선택해 주세요.';return;
+          }
+          status.hidden=true;snippet.textContent=text;quote.hidden=false;update();input.focus();
+        };
+        send.onclick=help.onclick=async()=>{
+          if(input.disabled)return;
+          const difficulty=input.value.trim(),selectedText=snippet.textContent;
+          next.disabled=help.disabled=input.disabled=send.disabled=remove.disabled=pick.disabled=true;
+          pick.hidden=true;status.hidden=false;status.textContent='보충 설명을 만들고 있습니다…';
           try{
-            const explanation=await requestHelp(index,steps[index]);
+            const explanation=await requestHelp(index,steps[index],false,{difficulty,selectedText});
             if(!card.isConnected)return;
-            if(main)help.remove();
+            if(main){help.remove();box.remove();pick.remove()}
             const supplement=document.createElement('div');supplement.className='answer-step-help';
+            if(difficulty||selectedText){
+              const question=document.createElement('p');
+              question.textContent=[selectedText?'“'+selectedText+'”':'',difficulty].filter(Boolean).join(' · ');
+              explanations.append(question);
+            }
             explanations.append(supplement);
             await revealGeneratedAnswer(supplement,explanation);
             if(main){
@@ -1552,10 +1636,11 @@
               if(latest&&latest.explanation===explanation)supplement.prepend(reviewControls(latest));
               else supplement.prepend('검수 상태를 확인하려면 해설을 다시 열어 주세요.');
             }
+            input.value='';snippet.textContent='';quote.hidden=true;
             status.hidden=true;status.textContent='';
           }catch(error){status.textContent=publicMessage(error,'보충 설명을 받지 못했습니다. 다시 시도해 주세요.')}
-          finally{next.disabled=false;help.disabled=false}
-        });
+          finally{next.disabled=help.disabled=input.disabled=remove.disabled=pick.disabled=false;update()}
+        };
       }
       if(steps.length)await showStep(0);
     }
@@ -2302,7 +2387,7 @@
         data=await waitForAnswer(data);
         if(data?.error||typeof data?.answer!=='string'||!data.answer.trim())throw new Error(data?.error||'답변을 받지 못했습니다.');
         const result=document.getElementById('teacher-preview-result');const content=document.getElementById('teacher-preview-answer');result.hidden=false;
-        await showGuidedAnswer(content,data.answer,async(stepIndex,step)=>{
+        await showGuidedAnswer(content,data.answer,async(stepIndex,step,refresh,details)=>{
           let imagePath=null;
           try{
             if(file){
@@ -2311,7 +2396,7 @@
               if(error)throw error;
               imagePath=candidatePath;
             }
-            return await requestAnswerHelp({mode:'teacher_step_help',lectureId,questionText:text,imagePath,mimeType:mime,stepIndex,step});
+            return await requestAnswerHelp({mode:'teacher_step_help',...details,lectureId,questionText:text,imagePath,mimeType:mime,stepIndex,step});
           }finally{
             // Temporary files are removed server-side after the worker finishes.
             await refreshTeacherPreviewUsage();
@@ -2734,8 +2819,8 @@
         };
         return;
       }
-      await showGuidedAnswer(content,current,async(stepIndex,step,refresh)=>{
-        if(!refresh)return requestAnswerHelp({mode:'student_step_help',questionId,stepIndex});
+      await showGuidedAnswer(content,current,async(stepIndex,step,refresh,details)=>{
+        if(!refresh)return requestAnswerHelp({mode:'student_step_help',...details,questionId,stepIndex});
         const latest=await authClient.rpc('solit_my_answers',{p_question:questionId});
         return latest.data?.find(item=>item.step_index===stepIndex);
       },error||!main?null:data);

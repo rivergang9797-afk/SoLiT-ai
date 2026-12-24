@@ -165,16 +165,26 @@ test('point mismatch preserves text and suppresses only the inconsistent graph',
   assert.doesNotMatch(diagram(['sqrt',1,1,0,0],[[-1,0]]),/<svg/);
 });
 
-test('example graphs hide numeric formulas, axis ticks and point coordinates',()=>{
-  const plot={example:true,x:[-2,2],y:[-5,5],curves:[['poly',3.75,0]],labels:['f(x)'],points:[[1,3.75]]};
-  for(const formulas of [undefined,['3.75x']]){
-    const output=render('@graph '+JSON.stringify({...plot,formulas}));
+test('example graphs show supplied roots but hide coefficients, ticks and inferred points',()=>{
+  // (x-1)(x-4)(x+2)/3, with the third root chosen only for illustration.
+  const plot={example:true,x:[-3,5],y:[-6,10],curves:[['poly',1/3,-1,-2,8/3]],
+    labels:['F(x)'],points:[[1,0],[4,0,[0]]]};
+  const draw=data=>render('@graph '+JSON.stringify(data));
+  for(const formulas of [undefined,['(x-1)(x-4)(x+2)/3']]){
+    const output=draw({...plot,formulas});
     assert.match(output,/<strong[^>]*>※ 예시 그래프입니다.*<\/strong><svg/);
-    assert.match(output,/<circle/);
+    assert.equal(output.match(/<circle/g)?.length,2);
     const visible=output.replace(/<[^>]+>/g,'');
-    assert.match(visible,/f\(x\)/);
-    assert.doesNotMatch(visible,/\d/);
+    assert.match(visible,/F\(x\)/);
+    assert.match(visible,/\(1, 0\).*\(4, 0\)/);
+    assert.doesNotMatch(visible.replace('(1, 0)','').replace('(4, 0)',''),/\d/);
   }
+  assert.doesNotMatch(draw({...plot,points:[]}).replace(/<[^>]+>/g,''),/\d/);
+  assert.match(draw({...plot,points:[[1,2]]}),/data-graph-error/);
+});
+test('example graphs also label supplied points off the axes',()=>{
+  assert.match(render('@graph '+JSON.stringify({example:true,x:[-2,2],y:[-5,5],
+    curves:[['poly',2,1]],points:[[-1,-1]]})),/\(-1, -1\)/);
 });
 test('example sketches are marked and four successive graphs render',()=>{
   const sketch={example:true,mode:'roots',lhs:'P(x)',baseline:'k',sign:1,roots:[['α',2],['β',1]]};

@@ -1276,10 +1276,7 @@
         }
         if(u<left||u>right||v<bottom||v>top)throw Error();
         const a=X(u),b=Y(v);
-        if(example){
-          svg+='<circle cx="'+a+'" cy="'+b+'" r="4" fill="#152d26"/>';
-          continue;
-        }
+        // Example points are supplied as known coordinates, never inferred from sampled curves.
         svg+='<circle cx="'+a+'" cy="'+b+'" r="4" fill="#152d26"/><text text-anchor="middle" x="'+clamp(a,100,500)+'" y="'+(b-9)+'" stroke="white" stroke-width="3" paint-order="stroke">('+fmt(u)+', '+fmt(v)+')</text>';
       }
       return '<figure style="margin:16px auto;max-width:600px">'+notice+'<svg role="img" aria-label="함수 그래프" viewBox="0 0 600 326" style="width:100%;font-size:13px;fill:#30483e">'+svg+'</svg><figcaption style="text-align:center;overflow-x:auto;overflow-y:hidden;padding-block:4px">'+legend.join('')+'</figcaption></figure>';

@@ -224,7 +224,6 @@ Deno.serve(async (request) => {
       "Modal-Key":env("MODAL_ANSWER_KEY"),
       "Modal-Secret":env("MODAL_ANSWER_SECRET"),
     };
-    const model = Deno.env.get("GEMINI_MODEL")?.trim() || "gemini-3.6-flash";
     const parts: Record<string, unknown>[] = [
       { text: `강의 제목: ${lecture.title}\n\n[강의 프로필]\n${JSON.stringify(publicTeachingProfile(analysis.profile))}\n\n[질문]\n${questionText || "사진 속 수학 문제를 풀어 주세요."}` },
     ];
@@ -237,8 +236,8 @@ Deno.serve(async (request) => {
       id: requestId, owner_id: user.id, lecture_id: lecture.id, question_id: questionId,
       kind: teacherPreview || followUp ? body.mode : "student",
       preview_path: temporaryPreviewImagePath,
-      payload: { model, baseAnswer, stepIndex: followUp ? stepIndex : null, system: (followUp ? STEP_HELP_PROMPT : SYSTEM_PROMPT) + GRAPH_PROMPT, parts,
-        imagePath, mimeType, generationConfig: { temperature: 0.25, maxOutputTokens: 32_768 } },
+      payload: { baseAnswer, stepIndex: followUp ? stepIndex : null, system: (followUp ? STEP_HELP_PROMPT : SYSTEM_PROMPT) + GRAPH_PROMPT, parts,
+        imagePath, mimeType },
     });
     if (enqueueError) {
       if (["23505","P0002"].includes(enqueueError.code)) return json({error:"이미 처리 중이거나 완료된 질문입니다."},409);

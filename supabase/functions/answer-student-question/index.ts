@@ -269,6 +269,7 @@ Deno.serve(async (request) => {
         imagePath, mimeType },
     });
     if (enqueueError) {
+      if (enqueueError.code === "P0303") return json({error:"이 강의의 무료 질문 한도(3회)를 모두 사용했습니다."},409);
       if (["23505","P0002"].includes(enqueueError.code)) return json({error:"이미 처리 중이거나 완료된 질문입니다."},409);
       throw new Error(enqueueError.message);
     }

@@ -1671,7 +1671,7 @@
       host.replaceChildren();
       if(error){host.textContent='최근 질문을 불러오지 못했습니다.';return}
       if(!data?.length){host.textContent='아직 등록한 질문이 없습니다.';return}
-      if(data.some(row=>row.unreadable)){
+      { // Recount completed answers after submissions and retries.
         await refreshQuestionUsage();
         if(owner!==lastAuthUserId)return;
         const select=document.getElementById('student-question-lecture'),previous=select.value;
@@ -2743,7 +2743,7 @@
     }
     async function refreshQuestionUsage(){
       const owner=lastAuthUserId;
-      const {data,error}=await authClient.from('student_questions').select('lecture_id').eq('unreadable',false);
+      const {data,error}=await authClient.from('student_questions').select('lecture_id').eq('status','answered').eq('unreadable',false);
       if(error||owner!==lastAuthUserId)return;
       studentQuestionUsage=new Map();
       for(const row of data)if(row.lecture_id)studentQuestionUsage.set(row.lecture_id,(studentQuestionUsage.get(row.lecture_id)||0)+1);
@@ -2764,7 +2764,7 @@
     function fillStudentLectureOptions(lectures){
       const select=document.getElementById('student-question-lecture');if(!select)return;
       const readyLectures=lectures.filter(item=>item.status==='ready');studentReadyLectures=readyLectures;
-      select.innerHTML='<option value="">'+(readyLectures.length?'등록된 강의 선택':'분석 완료된 강의가 없습니다')+'</option>'+readyLectures.map(item=>{const used=studentQuestionUsage.get(item.id)||0;const exhausted=used>=3;return `<option value="${escapeHTML(item.id)}" ${exhausted?'disabled':''}>${escapeHTML(item.folder_name||'기본 폴더')} · ${escapeHTML(item.title)} · 질문 ${used}/3회${exhausted?' (한도 사용)':''}</option>`}).join('');
+      select.innerHTML='<option value="">'+(readyLectures.length?'등록된 강의 선택':'분석 완료된 강의가 없습니다')+'</option>'+readyLectures.map(item=>{const used=studentQuestionUsage.get(item.id)||0;const exhausted=used>=3;return `<option value="${escapeHTML(item.id)}" ${exhausted?'disabled':''}>${escapeHTML(item.folder_name||'기본 폴더')} · ${escapeHTML(item.title)} · 해설 완료 ${used}/3회${exhausted?' (한도 사용)':''}</option>`}).join('');
     }
     async function functionErrorMessage(error,fallback){
       try{
@@ -2858,7 +2858,7 @@
         if(file){path=`${user.id}/${id}/${safeFilename(file.name)}`;await uploadResumable('question-images',path,file,mime,percent=>{state.textContent=`문제 파일 업로드 중… ${percent}%`})}
         const {error}=await authClient.from('student_questions').insert({id,student_id:user.id,lecture_id:lectureId,lecture_title_snapshot:lectureTitle,question_text:text,image_path:path,original_filename:file?.name||null,mime_type:mime,size_bytes:file?.size||null,status:'submitted'});
         if(error)throw error;
-        rowSaved=true;studentQuestionUsage.set(lectureId,(studentQuestionUsage.get(lectureId)||0)+1);fillStudentLectureOptions(studentReadyLectures);retryStudentQuestionId=id;lockStudentQuestionInputs(true);state.textContent='강의 내용을 바탕으로 해설을 생성하고 있습니다…';button.textContent='해설 생성 중…';
+        rowSaved=true;retryStudentQuestionId=id;lockStudentQuestionInputs(true);state.textContent='강의 내용을 바탕으로 해설을 생성하고 있습니다…';button.textContent='해설 생성 중…';
         const answer=await generateStudentAnswer(id);
         await displayStudentAnswer(answer,id);if(answer)recordAppAnalytics('student_answer_generated','source=lecture_profile');retryStudentQuestionId=null;document.getElementById('student-question-form').reset();lockStudentQuestionInputs(false);state.textContent=studentResultMessage();button.textContent='질문 등록';
       }catch(error){

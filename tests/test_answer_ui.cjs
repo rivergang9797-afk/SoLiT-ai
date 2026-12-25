@@ -192,3 +192,97 @@ test('example sketches are marked and four successive graphs render',()=>{
   assert.equal(output.match(/<svg/g)?.length,4);
   assert.equal(output.match(/예시 그래프입니다/g)?.length,4);
 });
+
+test('004: derive tangent lines from the same cubic, including horizontal tangents',()=>{
+  const f=['poly',1/3,-1,0,1];
+  for(const [t,m,b] of [[-1,3,8/3],[3,3,-8],[0,0,1],[2,0,-1/3]]){
+    const line=render("@graph "+JSON.stringify({x:[-2,4],y:[-10,10],curves:[["tangent",f,t]],points:[[0,b],[1,m+b]]}));
+    assert.match(line,/<svg/);
+    assert.doesNotMatch(line,/data-graph-error/);
+  }
+  assert.match(diagram(['tangent',f,-1],[[0,5/3]]),/data-graph-error/);
+  for(const c of [['tangent',f,null],['tangent',['poly',1,'x'],1],['tangent',['exp',1,1,0,0],0]])
+    assert.match(diagram(c),/data-graph-error/);
+});
+
+test('general bases, shifted asymptotes and logarithm domain',()=>{
+  const exp=diagram(['exp',2,1,1,-1,0.5],[[0,3],[1,1]]);
+  assert.match(exp,/stroke-dasharray="6 5" d="M54 191.25H554"/);
+  const log=diagram(['log',1,-1,1,0,2],[[-1,1],[0,0]]);
+  assert.match(log,/stroke-dasharray="6 5" d="M429 35V285"/);
+  assert.ok(log.includes('\\log_{2}'));
+  for(const r of [0,1,-2])for(const t of ['log','exp'])
+    assert.match(diagram([t,1,1,0,0,r]),/data-graph-error/);
+  assert.match(diagram(['log',1,1,0,0,2],[[0,0]]),/data-graph-error/);
+});
+test('tan breaks at both poles even with a vertical scale that keeps samples visible',()=>{
+  const html=diagram(['tan',0.001,-1,0,0],[[0,0]]);
+  assert.equal(html.match(/stroke-dasharray/g).length,2);
+  assert.ok(html.includes('\\tan'));
+  for(const [,a,b] of html.matchAll(/M([\d.]+) [\d.]+L([\d.]+) /g))
+    for(const x of [304-125*Math.PI/2,304+125*Math.PI/2])assert.ok(!(a<x&&b>x));
+});
+
+const drawGraph=options=>render('@graph '+JSON.stringify({x:[-4,4],y:[-2,2],...options}));
+test('trigonometric ticks reduce pi fractions and respect example mode',()=>{
+  for(const type of ['sin','cos','tan']){
+    const spec={x:[-Math.PI,Math.PI],curves:[[type,1,1,0,0]]};
+    const svg=drawGraph(spec);
+    for(const tick of ['-π','-3π/4','-π/2','0','π/4','π'])assert.ok(svg.includes('>'+tick+'</text>'));
+    assert.doesNotMatch(drawGraph({...spec,example:true}),/π/);
+    assert.doesNotMatch(drawGraph({...spec,x:[0,0.01]}),/π/);
+  }
+  assert.doesNotMatch(diagram(['poly',1,0]),/π/);
+});
+test('six distinct curve colors and sixth curve point binding',()=>{
+  const curves=Array.from({length:6},(_,i)=>['poly',i/4]);
+  const html=drawGraph({curves,points:[[0,1.25,[5]]]});
+  assert.equal(new Set([...html.matchAll(/stroke="(#[a-f0-9]+)" stroke-width="2.5"/g)].map(m=>m[1])).size,6);
+  assert.match(drawGraph({curves:[...curves,curves[0]]}),/data-graph-error/);
+});
+test('geometry preserves equal scale and validates vertices, lengths and styles',()=>{
+  const a=[0,0],b=[3,0],c=[3,4];
+  const spec={x:[0,4],y:[0,4],polygons:[[a,b,c]],segments:[[a,c,'dashed',true]],points:[b]};
+  const html=drawGraph(spec);
+  assert.match(html,/<polygon points="179,285 366.5,285 366.5,35"/);
+  assert.match(html,/stroke-dasharray="5 4"/);
+  assert.match(html,/>5<\/text>/);
+  assert.match(drawGraph({segments:[[a,[1,1],'solid',true]]}),/>≈1.4142<\/text>/);
+  for(const bad of [{points:[[1,2]]},{example:true},{segments:[[a,a]]},{segments:[[a,b,'<script>']]},{polygons:[[a,b]]},{polygons:[[a,b,[5,0]]]}])
+    assert.match(drawGraph({...spec,...bad}),/data-graph-error/);
+});
+
+test('vertical lines use x and validate intersections with both curves',()=>{
+  const curves=[['vertical',0.5],['poly',1,0]];
+  const svg=drawGraph({curves,points:[[0.5,0.5,[0,1]],[0.5,-1,[0]]]});
+  assert.match(svg,/M335.25 35V285/);
+  assert.ok(svg.includes('x = \\frac{1}{2}'));
+  for(const p of [[0,0],[0.5,1]])assert.match(drawGraph({curves,points:[[...p,[0,1]]]}),/data-graph-error/);
+  for(const c of [['vertical',5],['vertical',0,1],['vertical',null]])assert.match(diagram(c),/data-graph-error/);
+});
+test('example legends number unnamed lines by kind and preserve names',()=>{
+  const f=['poly',1,0,0];
+  const svg=drawGraph({example:true,curves:[f,['poly',1,0],['vertical',1],['poly',2],['tangent',f,0],f],labels:['f(x)',null,null,null,null,null]});
+  for(const name of ['f(x)','직선 1','직선 2','직선 3','접선','곡선'])assert.ok(svg.includes('>'+name+'</div>'),name);
+  assert.match(drawGraph({example:true,curves:[['vertical',1]]}),/>직선<\/div>/);
+});
+
+test('exploration uses validated geometry only and skips schematic or vertical-only plots',()=>{
+  const graph={x:[-2,2],y:[-2,2],curves:[['poly',1,0,0]],labels:['f(x)'],formulas:['x^{2}']};
+  const html=drawGraph(graph);
+  const payload=JSON.parse(decodeURIComponent(html.match(/data-explore="([^"]+)"/)[1]));
+  assert.deepEqual(payload.curves,graph.curves);
+  assert.ok(!payload.formulas&&!payload.labels);
+  assert.doesNotMatch(drawGraph({...graph,example:true}),/data-explore/);
+  assert.doesNotMatch(diagram(['vertical',1]),/data-explore/);
+  assert.doesNotMatch(diagram(['poly',1,0],[[1,0]]),/data-explore/);
+});
+test('trace coordinates match static SVG and preserve discontinuities',()=>{
+  const plot=vm.runInNewContext(html.slice(html.indexOf('function answerGraph('),html.indexOf('function renderEvaluationMarkdown('))+';answerGraph');
+  let m;
+  plot(JSON.stringify({x:[-2,2],y:[-2,2],curves:[['vertical',0],['poly',1,0,0],['tan',1,1,0,0]]}),v=>m=v);
+  assert.equal(m.curves[0].index,1);
+  assert.equal(m.X(1),429);
+  assert.equal(m.Y(m.curves[0].f(1)),97.5);
+  assert.ok(Number.isNaN(m.curves[1].f(Math.PI/2)));
+});

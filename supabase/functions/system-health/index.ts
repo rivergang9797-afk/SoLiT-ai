@@ -1,3 +1,4 @@
+import { cleanupOriginals } from "../_shared/original-cleanup.ts";
 import { cleanupReaders, grantStore } from "../_shared/drive-reader.ts";
 import { workerChecks } from "../_shared/worker-health.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -23,19 +24,22 @@ async function probe(component:string, fn:()=>Promise<string>):Promise<Result> {
   try { return make(component,"operational",await fn()); }
   catch { return make(component,"offline","요청 또는 응답 검증에 실패했습니다."); }
 }
-async function checkGemini():Promise<Result> {
-  const key=env("GEMINI_API_KEY"), model=env("GEMINI_MODEL")||"gemini-3.6-flash";
-  if(!key) return make("gemini","offline","Gemini API 키 미설정");
+async function checkOpenAI():Promise<Result> {
+  const key=env("MODAL_ANSWER_KEY"),secret=env("MODAL_ANSWER_SECRET");
+  const endpoint=env("MODAL_ANSWER_URL");
+  if(!key||!secret||!endpoint)return make("openai","offline","Modal 해설 연결 설정 누락");
   try {
-    const response=await http(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{
-      method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},
-      body:JSON.stringify({contents:[{parts:[{text:"Reply only with OK."}]}],generationConfig:{maxOutputTokens:256,temperature:0}})
-    });
-    if(!response.ok) return make("gemini",response.status===429||response.status===503?"degraded":"offline","Gemini HTTP "+response.status);
-    const data=await response.json();
-    const answer=(data.candidates?.[0]?.content?.parts||[]).filter((p:any)=>!p.thought).map((p:any)=>p.text||"").join("");
-    return make("gemini",answer.trim()?"operational":"degraded",answer.trim()?"테스트 답변 생성 성공":"응답 본문 없음");
-  } catch {return make("gemini","degraded","Gemini 응답 시간 초과 또는 연결 실패");}
+    const url=new URL(endpoint);
+    if(url.protocol!=="https:"||!url.hostname.endsWith(".modal.run"))throw Error();
+    const response=await fetch(url,{method:"POST",redirect:"error",signal:AbortSignal.timeout(35000),
+      headers:{"Content-Type":"application/json","Modal-Key":key,"Modal-Secret":secret},
+      body:JSON.stringify({action:"health"})});
+    if(!response.ok)return make("openai","offline","Modal 해설 경로 HTTP "+response.status);
+    const result=await response.json();
+    if(result.status==="operational")return make("openai","operational","Modal 해설 워커에서 GPT 응답 확인");
+    const detail=Number.isInteger(result.http)?"OpenAI HTTP "+result.http:"GPT 테스트 응답 검증 실패";
+    return make("openai",result.status==="offline"?"offline":"degraded",detail);
+  } catch {return make("openai","degraded","Modal 해설 경로 연결 실패 또는 시간 초과");}
 }
 Deno.serve(async req=>{
   if(req.method!=="POST")return json({error:"Method not allowed"},405);
@@ -50,6 +54,17 @@ Deno.serve(async req=>{
     const due=(key:string,minutes:number)=>stale(previous.get(key)?.checked_at,minutes);
     const connection = freshDriveConnection(service);
     const checks:Promise<Result>[]=[
+      (async()=>{
+        try {
+          const n=await cleanupOriginals(service,async()=>(await connection).token);
+          const pending=await service.from("lectures").select("id",{head:true,count:"exact"})
+            .in("original_state",["retry","unconfirmed","pending"]);
+          if(pending.error || pending.count || n===8)throw Error();
+          return make("original_cleanup","operational",`원본 정리 점검 완료 · 이번 점검에서 ${n}건 삭제`);
+        } catch {
+          return make("original_cleanup","degraded","원본 삭제 대기 또는 확인 필요");
+        }
+      })(),
       (async()=>{
         try {
           const count = await cleanupReaders((await connection).token,grantStore(service));
@@ -93,7 +108,7 @@ Deno.serve(async req=>{
         catch {return make("drive","degraded","OAuth 갱신 성공 · 저장 폴더 또는 권한 확인 실패");}
       })()
     ];
-    if(due("gemini",30))checks.push(checkGemini());
+    if(due("openai",30))checks.push(checkOpenAI());
     if(due("sheets",30))checks.push((async()=>{
       const endpoint=env("SOLIT_ANALYTICS_HEALTH_URL"),token=env("SOLIT_ANALYTICS_HEALTH_TOKEN");
       if(!endpoint||!token)return make("sheets","unknown","Apps Script Health URL 미설정");

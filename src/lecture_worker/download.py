@@ -1,4 +1,5 @@
 """Stream Drive media into worker scratch space; keep the broker as fallback."""
+import json
 import os
 import re
 import time
@@ -8,8 +9,12 @@ import httpx
 def _credentials(path):
     from google.auth.transport.requests import Request
     from google.oauth2.service_account import Credentials
-    credentials = Credentials.from_service_account_file(
-        path, scopes=["https://www.googleapis.com/auth/drive.readonly"])
+    scopes = ["https://www.googleapis.com/auth/drive.readonly"]
+    if path:
+        credentials = Credentials.from_service_account_file(path, scopes=scopes)
+    else:
+        info = json.loads(os.environ["SOLIT_DRIVE_READER_JSON"])
+        credentials = Credentials.from_service_account_info(info, scopes=scopes)
     credentials.refresh(Request())
     return credentials
 
@@ -66,7 +71,7 @@ def download_lecture(broker, job, worker_id, destination):
     if total <= 0:
         raise RuntimeError("영상 파일 크기 정보를 확인할 수 없습니다.")
     key = os.getenv("SOLIT_DRIVE_READER_KEY_FILE", "").strip()
-    if key:
+    if key or os.getenv("SOLIT_DRIVE_READER_JSON"):
         try:
             if _direct(broker, job, worker_id, total, destination, key):
                 return

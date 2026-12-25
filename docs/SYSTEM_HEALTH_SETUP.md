@@ -3,7 +3,8 @@
 ## 범위
 - GitHub Actions: 5분 간격 실행 요청 (실제 실행은 지연될 수 있음), 수동 실행 지원.
 - Supabase: 웹, DB, Auth 설정 API, 답변 함수 인증 진입, VESSL 생존 신호, 분석 대기열, Drive OAuth 갱신/폴더 권한을 점검.
-- Gemini 답변 및 VESSL 강의 분석 API: 각 30분 간격 최소 생성 요청. 실제 강의/질문/무료 이용량에는 영향을 주지 않지만 Gemini API 호출 비용이 발생할 수 있음.
+- 해설용 GPT(openai)와 강의 분석용 Gemini(worker_gemini)를 별도로 점검합니다. GPT는 30분 간격으로 실제 Modal 해설 워커에서 같은 모델과 키로 고정 문구를 전송합니다. 최대 출력은 256토큰이며 외부 API 및 Modal 비용이 발생할 수 있습니다. 학생 자료, 질문 등록, DB 답변 저장은 점검하지 않습니다.
+- 배포 순서는 modal_answer.py → Supabase system-health → 웹 및 외부 모니터입니다. 기존 MODAL_ANSWER_URL, MODAL_ANSWER_KEY, MODAL_ANSWER_SECRET을 사용합니다. 과거 gemini 상태 행은 무시합니다. original_cleanup은 원본 삭제 마이그레이션 적용이 필요합니다.
 - VESSL: 기존 워커 생존 신호 재사용. 별도 스레드에서 1시간마다 Drive 임시 파일의 resumable upload, range download, 원문 비교, 삭제를 테스트하고 워커에서 응답을 검증.
 - Google Sheets: 30분 간격으로 기존 로그 탭 존재 여부와 별도 system_health 탭의 고정 셀 쓰기/읽기 확인.
 - 관리자 계정의 강사 페이지: 최신 결과 및 날짜; 누락 또는 오래된 결과는 미확인으로 표시.

@@ -34,7 +34,7 @@ Drive 안에는 앱 전용 루트 폴더를 만들고, 그 아래를 강사 UUID
 - refresh token은 서버 전용 DB 테이블에 암호화해 저장합니다. 키와 Google Client Secret은 Supabase Edge Function 비밀값으로 관리합니다.
 - 브라우저에는 강의의 Drive 파일 ID를 보여줄 수 있지만, Drive 공유 링크나 공개 권한은 만들지 않습니다.
 - 학생 접근은 기존 SoLiT 권한 테이블을 기준으로 백엔드가 검사합니다. Drive 파일을 학생과 직접 공유하지 않습니다.
-- 강의 삭제 시 DB 행만 지우지 말고 Drive 파일도 휴지통 이동 또는 삭제하도록 처리하고, 실패 시 재시도 큐에 남깁니다.
+- 수동 삭제 시 업로드 세션과 Drive 메타데이터를 대조하고 원본을 영구 삭제합니다. 삭제를 확인하지 못하면 강의 기록을 유지합니다.
 - 업로드 및 분석 작업은 파일 크기·상태·재시도 횟수를 기록해 중복 처리와 고아 파일을 점검할 수 있게 합니다.
 
 ## 구현 순서
@@ -55,3 +55,11 @@ Google Drive API의 [`drive.file` 범위](https://developers.google.com/workspac
 Drive [resumable upload](https://developers.google.com/workspace/drive/api/guides/manage-uploads)는 네트워크가 끊겨도 이어 올릴 수 있어 대용량 영상에 적합합니다. 개인 계정 하나를 공용 저장소로 쓰면 저장 용량뿐 아니라 그 계정의 업로드 처리량과 API 제한도 공용 병목이 됩니다. Google은 [사용자별 24시간 업로드·복사 한도](https://support.google.com/a/users/answer/7338880)를 안내하므로, 실제 파일 처리량을 모니터링하고 초과 시 업로드를 지연시키는 처리가 필요합니다.
 
 OAuth 앱이 Testing 상태면 기본적으로 발급된 refresh token이 7일 후 만료될 수 있습니다. 실제 운영 전에는 [앱 게시·검증 요구사항](https://developers.google.com/identity/protocols/oauth2)을 확인해야 합니다.
+
+## 분석 결과 암호화 적용 순서
+
+1. 무작위 32바이트 키를 64자리 hex로 생성하고 안전하게 백업한 뒤 Edge Secret SOLIT_ANALYSIS_KEY에 등록합니다. 분실하거나 덮어쓰면 원본 삭제 후 분석 결과를 복구할 수 없습니다.
+2. original_cleanup 마이그레이션을 확인하고 answer-worker → answer-student-question → lecture-analysis-worker 순서로 배포합니다. 기존 큐는 처리 완료까지 평문일 수 있습니다. drive-upload, system-health와 웹 삭제 안내도 배포합니다.
+3. Node 24 환경에 같은 SOLIT_ANALYSIS_KEY, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY를 안전하게 주입합니다. node scripts/encrypt_analysis.mjs 로 기존 암호문 복호화 및 대상 수를 확인합니다. 신규 테스트 강의가 같은 키로 복호화되는지 확인한 뒤 --apply 옵션으로 기존 행을 변환합니다. 이전 백업은 변환되지 않습니다.
+
+AES-256-GCM으로 profile, validation_report 및 답변 대기열 parts를 각각 암호화합니다. 강의 또는 요청 ID와 필드명을 인증 데이터로 사용합니다. 답변 본문, 로컬 실험 파일, 모델에 전송되는 처리 중 데이터는 이 범위에 포함되지 않습니다.

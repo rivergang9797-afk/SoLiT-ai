@@ -56,7 +56,7 @@ test('health panel collapses on recovery and only lists problems during incident
   const element=()=>({style:{},append(...nodes){this.children=nodes},replaceChildren(...nodes){this.children=nodes},
     getAttribute(k){return this[k]},setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]}});
   const nodes={},document={createElement:element,getElementById:id=>nodes[id]??=element()};
-  const rows='netlify database auth edge worker worker_stt queue drive drive_cleanup drive_roundtrip gemini worker_gemini sheets local'.split(' ')
+  const rows='netlify database auth edge worker worker_stt queue drive drive_cleanup original_cleanup drive_roundtrip openai worker_gemini sheets local'.split(' ')
     .map(component=>({component,status:component==='local'?'offline':'operational',checked_at:new Date().toISOString()}));
   const result={data:rows};
   const code=html.slice(html.indexOf('let lastSystemHealthRead='),html.indexOf('function reviewLabel('));

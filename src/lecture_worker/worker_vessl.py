@@ -18,7 +18,7 @@ load_dotenv(ROOT / ".env")
 
 from src.lecture_worker.lecture_source import prepare_lecture_source
 from src.common.stt import create_stt
-from src.lecture_worker.health import run_health_checks
+from src.lecture_worker.health import keep_lease, run_health_checks
 from src.lecture_worker.profile_analysis import analyze_lecture_source
 
 _stt_model = None
@@ -63,7 +63,7 @@ class AnalysisBroker:
 
     def heartbeat(self, job_id, worker_id):
         try:
-            self.request({"action": "heartbeat", "jobId": job_id, "workerId": worker_id})
+            return self.request({"action": "heartbeat", "jobId": job_id, "workerId": worker_id})
         finally:
             self.worker_presence(worker_id)
 
@@ -174,14 +174,9 @@ def process_one(broker, worker_id):
 
     stop = threading.Event()
 
-    def keep_lease():
-        while not stop.wait(60):
-            try:
-                broker.heartbeat(job["job_id"], worker_id)
-            except Exception as error:  # keep processing; SQL lease still has a 10-minute window
-                print(f"Heartbeat failed for {job['job_id']}: {error}", flush=True)
-
-    heartbeat = threading.Thread(target=keep_lease, daemon=True)
+    heartbeat = threading.Thread(
+        target=keep_lease, args=(stop, broker, job["job_id"], worker_id), daemon=True
+    )
     heartbeat.start()
     try:
         profile, report = run_analysis(broker, job, worker_id)

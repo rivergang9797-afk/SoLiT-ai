@@ -75,3 +75,23 @@ class Answers(unittest.TestCase):
 
     def test_refusal(self):
         self.assertEqual(self.simulate(refusal=True), ["claim", "generate", "finish"])
+
+class HealthChecks(unittest.TestCase):
+    @patch.dict(os.environ, {"OPENAI_API_KEY":"test"})
+    def test_live_model_probe_without_customer_data(self):
+        for code, text, status in [(200,"OK","operational"),(200,"bad","degraded"),
+                                   (401,"secret","offline"),(429,"secret","degraded")]:
+            def handle(req):
+                self.assertEqual(req.url.host,"api.openai.com")
+                data=json.loads(req.content)
+                self.assertEqual(data["model"],"gpt-6.2-sol")
+                self.assertFalse(data["store"])
+                self.assertEqual(data["max_output_tokens"],256)
+                self.assertEqual(data["input"][0]["content"],[{"type":"input_text","text":"Reply only with OK."}])
+                return httpx.Response(code,json={"status":"completed","output":[{"type":"message",
+                    "content":[{"type":"output_text","text":text}]}]})
+            with httpx.Client(transport=httpx.MockTransport(handle)) as client:
+                result=worker.check_openai(client)
+                self.assertEqual(result["status"],status)
+                self.assertNotIn("secret",str(result))
+                if code>=400:self.assertEqual(result["http"],code)

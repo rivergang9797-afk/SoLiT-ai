@@ -23,7 +23,7 @@ def broker(client, action, **fields):
     return response.json()
 
 
-def generate(client, job):
+def generate(client, job, *, health=False):
     """One Responses request for both initial answers and step explanations."""
     content = [{"type": "input_text", "text": part["text"]} for part in job["parts"]]
     if job.get("imageUrl"):
@@ -52,9 +52,9 @@ def generate(client, job):
         "https://api.openai.com/v1/responses",
         headers={"Authorization": "Bearer " + os.environ["OPENAI_API_KEY"]},
         json={"model": model, "store": False, "instructions": job["system"],
-              "reasoning": {"effort": "medium"}, "max_output_tokens": 32768,
+              "reasoning": {"effort": "medium"}, "max_output_tokens": 256 if health else 32768,
               "input": [{"role": "user", "content": content}]},
-        timeout=480,
+        timeout=18 if health else 480,
     )
     response.raise_for_status()
     data = response.json()
@@ -101,17 +101,34 @@ def process(client, job_id):
     raise RuntimeError("Could not persist answer")
 
 
+def check_openai(client):
+    import httpx
+    try:
+        reply = generate(client, {"parts": [{"text": "Reply only with OK."}],
+                                  "system": "Health check."}, health=True)
+        return {"status": "operational" if reply.strip() == "OK" else "degraded"}
+    except httpx.HTTPStatusError as exc:
+        code = exc.response.status_code
+        return {"status": "offline" if code in (401, 403, 404) else "degraded", "http": code}
+    except Exception:
+        return {"status": "degraded"}
+
+
 @app.function(image=image, secrets=[broker_secret, model_secret], cpu=0.25, memory=512,
               max_containers=10, timeout=600, retries=0)
-def answer(job_id: str):
+def answer(job_id: str | None):
     import httpx
     with httpx.Client() as client:
+        if job_id is None:
+            return check_openai(client)
         process(client, job_id)
 
 
 @app.function(image=image, timeout=30)
 @modal.fastapi_endpoint(method="POST", requires_proxy_auth=True)
 def dispatch(payload: dict):
+    if payload == {"action": "health"}:
+        return answer.remote(None)
     job_id = str(uuid.UUID(payload["job_id"]))
     answer.spawn(job_id)
     return {"accepted": True}

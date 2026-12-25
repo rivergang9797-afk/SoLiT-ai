@@ -2291,7 +2291,7 @@
       const lectureId=button.dataset.lectureId;
       if(teacherLectureDeletes.has(lectureId))return;
       const title=row.dataset.originalTitle||row.querySelector('.teacher-lecture-title')?.textContent||'선택한 강의';
-      if(!confirm(`“${title}” 강의를 삭제할까요? 이 강의의 원본 파일과 분석 결과도 제거됩니다.`))return;
+      if(!confirm(`“${title}” 강의를 삭제할까요? 남아 있는 원본 파일과 분석 결과도 영구 삭제되며 복구할 수 없습니다.`))return;
       teacherLectureDeletes.add(lectureId);
       button.disabled=true;
       try{

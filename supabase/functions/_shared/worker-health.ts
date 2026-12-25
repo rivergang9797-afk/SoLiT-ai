@@ -1,6 +1,6 @@
 type Probe = { ok: boolean; checked_at: string; provider?: string };
 type Worker = {
-  worker_type: "local" | "vessl";
+  worker_type: "local" | "modal" | "vessl";
   last_seen: string;
   drive_roundtrip?: Probe;
   worker_gemini?: Probe;
@@ -12,7 +12,7 @@ export function workerChecks(rows: Worker[] | null, now = Date.now()) {
   const results = [];
   let active: Worker | undefined;
   // Match claim_lecture_analysis_job's VESSL priority and two-minute cutoff.
-  for (const component of ["vessl", "local"] as const) {
+  for (const component of ["vessl", "modal", "local"] as const) {
     const latest = rows?.filter(r => r.worker_type === component &&
       Date.parse(r.last_seen) > now - 120000)
       .sort((a,b) => Date.parse(b.last_seen) - Date.parse(a.last_seen))[0];

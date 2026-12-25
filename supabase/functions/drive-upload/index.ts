@@ -1,3 +1,4 @@
+import { eraseOriginal } from "../_shared/original-cleanup.ts";
 import { publicUploadError } from "../_shared/public-errors.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -26,7 +27,7 @@ function env(name: string): string {
   if (!value) throw new Error(`서버 환경변수 ${name}이 설정되지 않았습니다.`);
   return value;
 }
-function fromBase64(value: string): Uint8Array { return Uint8Array.from(atob(value), (char) => char.charCodeAt(0)); }
+function fromBase64(value: string) { return Uint8Array.from(atob(value), (char) => char.charCodeAt(0)); }
 function serviceClient() {
   return createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { autoRefreshToken: false, persistSession: false } });
 }
@@ -93,8 +94,9 @@ async function ensureDriveFolder(service: ReturnType<typeof serviceClient>, toke
     const { error } = await service.from("solit_google_drive_connection").update({ root_folder_id: rootId }).eq("singleton", true).is("root_folder_id", null);
     if (error) throw new Error("공용 Drive 폴더 정보를 저장하지 못했습니다.");
     const { data: refreshed } = await service.from("solit_google_drive_connection").select("root_folder_id").eq("singleton", true).single();
-    rootId = refreshed.root_folder_id;
+    rootId = refreshed?.root_folder_id;
   }
+  if (!rootId) throw new Error("Google Drive 루트 폴더를 확인하지 못했습니다.");
   const { data: teacherRoot, error: teacherRootError } = await service.from("solit_drive_teacher_roots").select("drive_folder_id").eq("teacher_id", teacherId).maybeSingle();
   if (teacherRootError) throw new Error("강사 Drive 폴더 정보를 읽지 못했습니다.");
   let teacherDriveId = teacherRoot?.drive_folder_id as string | null;
@@ -223,9 +225,9 @@ async function completeUpload(request: Request) {
   if (folderError || !folder) throw new Error("강의 폴더가 삭제되어 업로드를 완료할 수 없습니다.");
   const { error: insertError } = await service.from("lectures").upsert({
     id: session.lecture_id, teacher_id: user.id, title: session.title, folder_name: folder.folder_name,
-    storage_path: null, storage_provider: "google_drive", drive_file_id: driveFileId,
+    original_state: "retained", storage_path: null, storage_provider: "google_drive", drive_file_id: driveFileId,
     original_filename: session.original_filename, mime_type: session.mime_type, size_bytes: session.size_bytes, status: "uploaded",
-  }, { onConflict: "id" });
+  }, { onConflict: "id", ignoreDuplicates: true });
   if (insertError) throw new Error("업로드된 영상을 강의 목록에 등록하지 못했습니다.");
   const { error: updateError } = await service.from("solit_drive_upload_sessions").update({ drive_file_id: driveFileId, completed_at: new Date().toISOString() }).eq("id", sessionId);
   if (updateError) console.error("Could not mark Drive upload session completed", updateError.message);
@@ -238,21 +240,25 @@ async function deleteLecture(request: Request, lectureId: unknown) {
   }
   const service = serviceClient();
   const { data: lecture, error: lookupError } = await service.from("lectures")
-    .select("drive_file_id,storage_path")
+    .select("id,drive_file_id,storage_path,size_bytes")
     .eq("id", lectureId).eq("teacher_id", user.id).maybeSingle();
   if (lookupError) throw new Error("강의 정보를 확인하지 못했습니다.");
   if (!lecture) return json({ deleted: true });
 
   if (lecture.drive_file_id) {
-    const token = await driveAccessToken(service);
-    const response = await fetch(`${DRIVE_API}/files/${encodeURIComponent(lecture.drive_file_id)}?fields=id`, {
-      method: "PATCH",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ trashed: true }),
-    });
-    if (!response.ok && response.status !== 404) {
-      throw new Error("Google Drive에서 원본 파일을 휴지통으로 이동하지 못했습니다.");
-    }
+    const { data: session, error: sessionError } = await service.from("solit_drive_upload_sessions")
+      .select("drive_folder_id").eq("lecture_id", lecture.id).eq("teacher_id", user.id).maybeSingle();
+    if (sessionError || !session?.drive_folder_id) throw new Error("원본 파일을 확인하지 못했습니다.");
+    const state = await eraseOriginal({
+      lecture_id: lecture.id, teacher_id: user.id, file_id: lecture.drive_file_id,
+      bytes: Number(lecture.size_bytes), folder_id: session.drive_folder_id,
+    }, await driveAccessToken(service));
+    if (state !== "deleted") throw new Error("원본 파일을 삭제하지 못했습니다.");
+    // Preserve the confirmed deletion if the subsequent cascade fails.
+    const saved = await service.from("lectures").update({
+      original_state: "deleted", original_deleted_at: new Date().toISOString(), drive_file_id: null,
+    }).eq("id", lecture.id).eq("teacher_id", user.id).eq("drive_file_id", lecture.drive_file_id);
+    if (saved.error) throw new Error("원본 삭제 상태를 저장하지 못했습니다.");
   } else if (lecture.storage_path) {
     const { error } = await service.storage.from("lecture-videos").remove([lecture.storage_path]);
     if (error) throw new Error("원본 파일을 삭제하지 못했습니다.");

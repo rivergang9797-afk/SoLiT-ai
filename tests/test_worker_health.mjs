@@ -24,3 +24,9 @@ test('outage, lookup error, expired and failed checks',()=>{
   assert.equal(check([{...local,worker_stt:{checked_at:iso(46),ok:true}}]).worker_stt.status,'unknown');
   assert.equal(check([{...local,worker_stt:{checked_at:iso(1),ok:false}}]).worker_stt.status,'offline');
 });
+test('Modal takes priority over local and falls back after two minutes',()=>{
+  const modal={...local,worker_type:'modal'};
+  assert.match(check([local,modal]).worker.detail,/modal/);
+  assert.match(check([local,modal,vessl]).worker.detail,/vessl/);
+  assert.match(check([local,{...modal,last_seen:iso(2)}]).worker.detail,/local/);
+});

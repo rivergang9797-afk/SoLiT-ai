@@ -1,3 +1,4 @@
+import { unseal } from "../_shared/analysis-crypto.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { timingSafeEqual } from "node:crypto";
 
@@ -34,6 +35,12 @@ Deno.serve(async req => {
     if (error) return unavailable();
     if (!data) return Response.json({job:null});
     const {imagePath,...job} = data.payload;
+    try {
+      job.parts = unseal(job.parts, "parts:" + id.toLowerCase(), Deno.env.get("SOLIT_ANALYSIS_KEY"));
+    } catch {
+      await jobs().update({status:"failed"}).eq("id",id).eq("status","running");
+      return unavailable();
+    }
     if (imagePath) {
       const signed = await files.createSignedUrl(imagePath,120);
       if (signed.error) {

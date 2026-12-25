@@ -1,3 +1,5 @@
+import { seal } from "../_shared/analysis-crypto.ts";
+import { cleanupOriginals } from "../_shared/original-cleanup.ts";
 import { grantStore, driveReader, readerConfig, ReaderError } from "../_shared/drive-reader.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { driveRoundtrip } from "../_shared/health-drive.ts";
@@ -22,7 +24,7 @@ function env(name: string): string {
   return value;
 }
 
-function fromBase64(value: string): Uint8Array {
+function fromBase64(value: string) {
   return Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
 }
 
@@ -223,6 +225,13 @@ async function handleAction(request: Request) {
     catch { return json({error:"Drive roundtrip failed"},502); }
   }
 
+  if (action === "modal_tick") {
+    if (!/^[0-9a-f-]{36}$/i.test(workerId)) return json({error:"Invalid scheduler"},400);
+    const {data,error}=await service.rpc("solit_modal_tick",{p_id:workerId});
+    if (error) return json({error:"Modal queue lookup failed"},500);
+    return json(data);
+  }
+
   if (action === "health_target") {
     const {data,error} = await service.from("solit_analysis_worker_presence")
       .select("worker_id").gt("last_seen",new Date(Date.now()-120000).toISOString())
@@ -233,7 +242,7 @@ async function handleAction(request: Request) {
 
   if (action === "health_report" || action === "worker_presence") {
     const workerType = body.workerType;
-    if (!/^[0-9a-f-]{36}$/i.test(workerId) || !["local","vessl"].includes(workerType)) {
+    if (!/^[0-9a-f-]{36}$/i.test(workerId) || !["local","modal","vessl"].includes(workerType)) {
       return json({error:"Invalid worker"},400);
     }
     const presence = service.from("solit_analysis_worker_presence");
@@ -262,9 +271,12 @@ async function handleAction(request: Request) {
   }
 
   if (action === "claim") {
+    if (!/^[0-9a-f]{64}$/i.test(Deno.env.get("SOLIT_ANALYSIS_KEY") || "")) {
+      return json({ error: "분석 저장 설정을 확인해 주세요." }, 503);
+    }
     if (!/^[0-9a-f-]{36}$/i.test(workerId)) return json({ error: "분석 프로그램 ID가 올바르지 않습니다." }, 400);
     const workerType = String(body.workerType || "");
-    if (workerType !== "local" && workerType !== "vessl") {
+    if (workerType !== "local" && workerType !== "modal" && workerType !== "vessl") {
       return json({ error: "분석 프로그램 유형이 올바르지 않습니다." }, 400);
     }
     const { data, error } = await service.rpc("claim_lecture_analysis_job", {
@@ -312,16 +324,24 @@ async function handleAction(request: Request) {
   }
 
   if (action === "complete") {
-    if (!body.profile || typeof body.profile !== "object" || Array.isArray(body.profile)) {
+    if (!body.profile || typeof body.profile !== "object" || Array.isArray(body.profile) || !Object.keys(body.profile).length) {
       return json({ error: "분석 프로필 형식이 올바르지 않습니다." }, 400);
     }
+    const job = await getLockedJob(service, jobId, workerId);
+    const key = Deno.env.get("SOLIT_ANALYSIS_KEY");
     const { error } = await service.rpc("complete_lecture_analysis_job", {
       p_job_id: jobId,
       p_worker_id: workerId,
-      p_profile: body.profile,
-      p_validation_report: body.validationReport || {},
+      p_profile: seal(body.profile, "profile:" + job.lecture_id, key),
+      p_validation_report: seal(body.validationReport || {}, "report:" + job.lecture_id, key),
     });
     if (error) return json({ error: "분석 결과를 저장하지 못했습니다." }, 409);
+    // Failure here must not roll back the analysis or start another model run.
+    try {
+      await cleanupOriginals(service, () => driveAccessToken(service), jobId);
+    } catch {
+      console.warn("Original cleanup deferred to system-health");
+    }
     try {
       await sendAnalysisCompleteEmail(service, jobId);
     } catch (notificationError) {

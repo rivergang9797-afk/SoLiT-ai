@@ -195,3 +195,17 @@ Google 자체 만료는 사용하지 않습니다. DB 등록 후에만 권한을
 정리 실행이 지연되면 권한도 더 오래 남습니다. 점검 실패 또는 최근 30분 내 정상 기록이 없으면 신규 공유를 중단합니다.
 전용 계정에 수동으로 권한을 부여하지 마세요. 기존 공유나 변경된 권한은 자동 삭제하지 않습니다.
 정리 장애 시 solit_drive_reader_grants의 파일 및 계정을 확인하고 Google Drive에서 해당 직접 공유를 확인하세요.
+
+### Modal CPU 워커
+
+프로젝트 루트에서 .venv/bin/modal setup으로 사용할 계정을 연결하고 Supabase CLI에 로그인합니다.
+bash scripts/deploy_modal.sh --check 로 로컬 검사 후 bash scripts/deploy_modal.sh 로 배포합니다.
+배포 스크립트는 전용 Modal Secrets 두 개를 생성하고 프로젝트 cugdugfisicesidexszp에 SQL 한 파일과 Edge Function 두 개를 반영합니다. SQL은 db query로 직접 실행하므로 Supabase migration 이력에 자동 기록되지 않습니다.
+이미 있는 같은 이름의 Secret은 유지합니다. 키 변경 시 Modal 대시보드에서 갱신한 뒤 재배포하세요.
+관리자 화면의 Modal 표시를 적용하려면 website/app.html도 Netlify에 배포합니다.
+
+- solit-dispatch에는 Supabase URL과 워커 토큰만, solit-lecture에는 추가로 Cloudflare와 Gemini 인증 정보, Drive 전용 계정 JSON을 저장합니다. 전용 서비스 계정은 다른 폴더에 공유하지 마세요.
+- 공개 웹훅 없이 1분마다 dispatch가 대기열과 재시도 대상을 확인합니다. 대기 중에도 예약 함수와 정기 점검 호출 비용이 발생할 수 있습니다.
+- VESSL → Modal → 로컬 순으로 새 작업을 배정합니다. Modal 분석은 최대 2개, 각각 1 CPU 코어, 메모리 4096 MiB, 최대 60분입니다. 임대는 실행 시작 시 확보해 매분 갱신합니다.
+- 기존 로컬 워커는 예비용입니다. Modal 대기열 신호가 2분간 없으면 로컬에서 새 작업을 가져올 수 있습니다. 앱 중단은 Modal 대시보드에서 solit-lecture를 Stop 합니다.
+- 관리자 화면의 Modal 생존 표시는 대기열 조회 기준입니다. 실제 강의 하나를 분석해 Drive 직접 다운로드, 프로필 생성, 검증, 완료까지 확인하세요. GitHub Actions 헬스체크를 계속 켜 두어야 Drive 권한 정리가 실행됩니다.

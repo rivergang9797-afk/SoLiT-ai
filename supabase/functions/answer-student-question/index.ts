@@ -1,3 +1,4 @@
+import { seal, unseal } from "../_shared/analysis-crypto.ts";
 import { publicTeachingProfile } from "../_shared/answer-profile.ts";
 import { publicAnswerError } from "../_shared/public-errors.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -237,6 +238,8 @@ Deno.serve(async (request) => {
       "Modal-Key":env("MODAL_ANSWER_KEY"),
       "Modal-Secret":env("MODAL_ANSWER_SECRET"),
     };
+    const analysisKey = Deno.env.get("SOLIT_ANALYSIS_KEY");
+    analysis.profile = unseal(analysis.profile, "profile:" + lecture.id, analysisKey);
     const parts: Record<string, unknown>[] = [
       { text: `강의 제목: ${lecture.title}\n\n[강의 프로필]\n${JSON.stringify(publicTeachingProfile(analysis.profile))}\n\n[질문]\n${questionText || "사진 속 수학 문제를 풀어 주세요."}` },
     ];
@@ -252,7 +255,8 @@ Deno.serve(async (request) => {
       id: requestId, owner_id: user.id, lecture_id: lecture.id, question_id: questionId,
       kind: teacherPreview || followUp ? body.mode : "student",
       preview_path: temporaryPreviewImagePath,
-      payload: { baseAnswer, stepIndex: followUp ? stepIndex : null, system: (followUp ? STEP_HELP_PROMPT : SYSTEM_PROMPT) + VALIDATION_PROMPT + GRAPH_PROMPT, parts,
+      payload: { baseAnswer, stepIndex: followUp ? stepIndex : null, system: (followUp ? STEP_HELP_PROMPT : SYSTEM_PROMPT) + VALIDATION_PROMPT + GRAPH_PROMPT,
+        parts: seal(parts, "parts:" + requestId.toLowerCase(), analysisKey),
         imagePath, mimeType },
     });
     if (enqueueError) {

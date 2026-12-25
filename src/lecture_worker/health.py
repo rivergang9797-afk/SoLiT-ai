@@ -18,7 +18,7 @@ def probe_stt(transcribe):
             raise ValueError("Invalid STT response")
 
 
-def run_health_checks(stopping, broker_factory, worker_id, worker_type, transcribe):
+def run_health_checks(stopping, broker_factory, worker_id, worker_type, transcribe, *, once=None):
     """Independent probe loop; never block the lecture queue or consume a user slot."""
     due = {}
     identity = {"workerId": worker_id, "workerType": worker_type}
@@ -30,6 +30,8 @@ def run_health_checks(stopping, broker_factory, worker_id, worker_type, transcri
             if not active:
                 due.clear()
             for component in ("worker_stt", "worker_gemini", "drive_roundtrip"):
+                if once is not None and component not in once:
+                    continue
                 if not active or stopping.is_set() or time.monotonic() < due.get(component, 0):
                     continue
                 ok = False
@@ -68,4 +70,21 @@ def run_health_checks(stopping, broker_factory, worker_id, worker_type, transcri
         finally:
             if broker is not None:
                 broker.client.close()
+        if once is not None:
+            return
         stopping.wait(30)
+
+
+def keep_lease(stop, broker, job_id, worker_id):
+    """Count only renewals acknowledged by the broker, independently per job."""
+    confirmed = 0
+    while not stop.wait(60):
+        try:
+            reply = broker.heartbeat(job_id, worker_id)
+            if not isinstance(reply, dict) or reply.get("ok") is not True:
+                raise RuntimeError("임대 갱신 성공 응답 없음")
+        except Exception as error:
+            print(f"Heartbeat failed for {job_id}: {error}", flush=True)
+            continue
+        confirmed += 1
+        print(f"[Heartbeat] 임대 갱신 성공 · {confirmed}회 · 작업 {job_id}", flush=True)

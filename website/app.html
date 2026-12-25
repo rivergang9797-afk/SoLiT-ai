@@ -338,7 +338,10 @@
     .folder-access-option{display:flex;align-items:center;gap:9px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fbfcf9;font-size:13px}
     .folder-access-option input{accent-color:var(--green)}
     .student-folder{margin:12px 0;border:1px solid var(--line);border-radius:13px;overflow:hidden;background:#fbfcf9}
-    .student-folder-title{padding:12px 15px;background:#f1f5f0;font-weight:750}
+    .student-folder-title{display:flex;align-items:center;gap:12px;cursor:pointer;list-style:none;padding:12px 15px;background:#f1f5f0;font-weight:750;overflow-wrap:anywhere}
+    .student-folder-title::-webkit-details-marker{display:none}
+    .student-folder-title::after{content:"펼치기 ▾";margin-left:auto;white-space:nowrap;color:var(--muted);font-size:14px;font-weight:500}
+    .student-folder[open]>.student-folder-title::after{content:"접기 ▴"}
     .student-folder .library-row{padding:13px 15px}
     .student-course{display:grid;grid-template-columns:1fr auto;align-items:center;gap:16px}
     .course-meta{color:var(--muted);font-size:12px;margin-top:5px}
@@ -479,13 +482,6 @@
     .teacher-management-section{margin-top:20px;padding-top:16px;border-top:1px solid #d9d3c7}
     .teacher-preview-back{margin-bottom:16px}
     .teacher-dashboard-grid .teacher-roster-editor{margin-top:8px}
-    .student-courses{margin-bottom:16px}
-    .student-courses>summary.panel-title{cursor:pointer;list-style:none;align-items:center;flex-direction:row}
-    .student-courses>summary::-webkit-details-marker{display:none}
-    .student-courses:not([open])>summary{border:0;padding-bottom:0;margin-bottom:0}
-    .student-courses>summary::after{content:"펼치기 ▾";font-size:14px;color:var(--muted);white-space:nowrap}
-    .student-courses[open]>summary::after{content:"접기 ▴"}
-    .student-courses>p{margin-bottom:16px;color:var(--muted);font-size:14px}
     .teacher-roster-editor summary{cursor:pointer;font-weight:700}
     .teacher-dashboard-grid .library-row{overflow-wrap:anywhere;flex-wrap:wrap}
     #operator-drive-panel{margin-top:16px}
@@ -662,11 +658,7 @@
     <section class="page" id="student-dashboard">
       <div class="shell">
         <div class="dashboard-top"><div><p class="eyebrow">STUDENT WORKSPACE</p><h1>내 강의</h1><p>수강 등록된 강의가 여기에 표시됩니다.</p></div></div>
-        <details class="panel student-courses">
-          <summary class="panel-title"><h3>수강 중인 강의</h3></summary>
-          <p>강사가 지정한 폴더의 강의만 표시됩니다.</p>
-          <div id="student-course-list"><p class="notice">강의 목록을 불러오는 중입니다.</p></div>
-        </details>
+        <div class="panel" style="margin-bottom:16px"><div class="panel-title"><div><h3>수강 중인 강의</h3><p>강사가 지정한 폴더의 강의만 표시됩니다.</p></div></div><div id="student-course-list"><p class="notice">강의 목록을 불러오는 중입니다.</p></div></div>
         <div class="panel" style="margin:16px 0 76px"><div class="panel-title"><div><h3>질문하기</h3><p>문제 사진과 질문 내용을 올릴 수 있습니다.</p></div></div><div class="dashboard-grid" style="padding:0"><div class="upload-card"><span class="pill">LECTURE PROFILE</span><h3 style="margin-top:15px">강의별 질문</h3><p>수강 강의가 연결되면 강의 내용에 기반한 답변을 이용할 수 있습니다.</p><button class="button primary" onclick="go('student-lecture')">질문하기</button></div><div class="upload-card"><span class="pill">TEACHER PROFILE</span><h3 style="margin-top:15px">강사 전체 질문</h3><p>강사의 전반적인 문제 접근과 설명 방식을 활용하는 기능입니다.</p><button class="button" onclick="go('teacher-profile-coming-soon')">서비스 준비 중</button></div></div></div>
       </div>
     </section>
@@ -2909,7 +2901,7 @@
         await refreshQuestionUsage();
         if(!lectures?.length){if(host)host.innerHTML='<p class="notice">이용할 수 있는 강의가 아직 없습니다. 강사에게 이메일 등록을 요청해 주세요.</p>';fillStudentLectureOptions([]);return}
         const grouped=new Map();for(const item of lectures){const key=`${item.teacher_id}\u0000${item.folder_name||'기본 폴더'}`;if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(item)}
-        if(host)host.innerHTML=[...grouped.entries()].map(([key,items])=>{const folder=key.split('\u0000')[1];return `<section class="student-folder"><div class="student-folder-title">${escapeHTML(folder)}</div>${items.map(item=>`<div class="library-row"><span><strong>${escapeHTML(item.title)}</strong><small>${item.status==='ready'?'강의 내용 분석 완료':item.status==='processing'?'강의 내용을 분석하고 있습니다':item.status==='failed'?'분석을 완료하지 못했습니다':'강의 분석 대기 중'}</small></span><span class="pill">${item.status==='ready'?'이용 가능':'준비 중'}</span></div>`).join('')}</section>`}).join('');
+        if(host)host.innerHTML=[...grouped.entries()].map(([key,items])=>{const folder=key.split('\u0000')[1];return `<details class="student-folder"><summary class="student-folder-title">${escapeHTML(folder)}</summary>${items.map(item=>`<div class="library-row"><span><strong>${escapeHTML(item.title)}</strong><small>${item.status==='ready'?'강의 내용 분석 완료':item.status==='processing'?'강의 내용을 분석하고 있습니다':item.status==='failed'?'분석을 완료하지 못했습니다':'강의 분석 대기 중'}</small></span><span class="pill">${item.status==='ready'?'이용 가능':'준비 중'}</span></div>`).join('')}</details>`}).join('');
         fillStudentLectureOptions(lectures);
       }catch(error){if(host)host.innerHTML=`<p class="notice">강의 목록을 불러오지 못했습니다: ${escapeHTML(publicMessage(error,'잠시 후 다시 시도해 주세요.'))}</p>`}
     }

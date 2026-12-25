@@ -479,6 +479,13 @@
     .teacher-management-section{margin-top:20px;padding-top:16px;border-top:1px solid #d9d3c7}
     .teacher-preview-back{margin-bottom:16px}
     .teacher-dashboard-grid .teacher-roster-editor{margin-top:8px}
+    .student-courses{margin-bottom:16px}
+    .student-courses>summary.panel-title{cursor:pointer;list-style:none;align-items:center;flex-direction:row}
+    .student-courses>summary::-webkit-details-marker{display:none}
+    .student-courses:not([open])>summary{border:0;padding-bottom:0;margin-bottom:0}
+    .student-courses>summary::after{content:"펼치기 ▾";font-size:14px;color:var(--muted);white-space:nowrap}
+    .student-courses[open]>summary::after{content:"접기 ▴"}
+    .student-courses>p{margin-bottom:16px;color:var(--muted);font-size:14px}
     .teacher-roster-editor summary{cursor:pointer;font-weight:700}
     .teacher-dashboard-grid .library-row{overflow-wrap:anywhere;flex-wrap:wrap}
     #operator-drive-panel{margin-top:16px}
@@ -655,7 +662,11 @@
     <section class="page" id="student-dashboard">
       <div class="shell">
         <div class="dashboard-top"><div><p class="eyebrow">STUDENT WORKSPACE</p><h1>내 강의</h1><p>수강 등록된 강의가 여기에 표시됩니다.</p></div></div>
-        <div class="panel" style="margin-bottom:16px"><div class="panel-title"><div><h3>수강 중인 강의</h3><p>강사가 지정한 폴더의 강의만 표시됩니다.</p></div></div><div id="student-course-list"><p class="notice">강의 목록을 불러오는 중입니다.</p></div></div>
+        <details class="panel student-courses">
+          <summary class="panel-title"><h3>수강 중인 강의</h3></summary>
+          <p>강사가 지정한 폴더의 강의만 표시됩니다.</p>
+          <div id="student-course-list"><p class="notice">강의 목록을 불러오는 중입니다.</p></div>
+        </details>
         <div class="panel" style="margin:16px 0 76px"><div class="panel-title"><div><h3>질문하기</h3><p>문제 사진과 질문 내용을 올릴 수 있습니다.</p></div></div><div class="dashboard-grid" style="padding:0"><div class="upload-card"><span class="pill">LECTURE PROFILE</span><h3 style="margin-top:15px">강의별 질문</h3><p>수강 강의가 연결되면 강의 내용에 기반한 답변을 이용할 수 있습니다.</p><button class="button primary" onclick="go('student-lecture')">질문하기</button></div><div class="upload-card"><span class="pill">TEACHER PROFILE</span><h3 style="margin-top:15px">강사 전체 질문</h3><p>강사의 전반적인 문제 접근과 설명 방식을 활용하는 기능입니다.</p><button class="button" onclick="go('teacher-profile-coming-soon')">서비스 준비 중</button></div></div></div>
       </div>
     </section>

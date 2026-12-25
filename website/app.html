@@ -2896,12 +2896,26 @@
       const host=document.getElementById('student-course-list');if(!authClient)return;
       try{
         await authClient.rpc('claim_pending_student_enrollments');
-        const {data:lectures,error}=await authClient.from('lectures').select('id,title,folder_name,teacher_id,status,created_at').order('created_at',{ascending:false}).limit(100);
+        const [{data:lectures,error},enrollment]=await Promise.all([
+          authClient.from('lectures').select('id,title,folder_name,teacher_id,status,created_at').order('created_at',{ascending:false}).limit(100),
+          authClient.from('teacher_students').select('teacher_id,folder_names')
+        ]);
         if(error)throw error;
         await refreshQuestionUsage();
-        if(!lectures?.length){if(host)host.innerHTML='<p class="notice">이용할 수 있는 강의가 아직 없습니다. 강사에게 이메일 등록을 요청해 주세요.</p>';fillStudentLectureOptions([]);return}
-        const grouped=new Map();for(const item of lectures){const key=`${item.teacher_id}\u0000${item.folder_name||'기본 폴더'}`;if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(item)}
-        if(host)host.innerHTML=[...grouped.entries()].map(([key,items])=>{const folder=key.split('\u0000')[1];return `<details class="student-folder"><summary class="student-folder-title">${escapeHTML(folder)}</summary>${items.map(item=>`<div class="library-row"><span><strong>${escapeHTML(item.title)}</strong><small>${item.status==='ready'?'강의 내용 분석 완료':item.status==='processing'?'강의 내용을 분석하고 있습니다':item.status==='failed'?'분석을 완료하지 못했습니다':'강의 분석 대기 중'}</small></span><span class="pill">${item.status==='ready'?'이용 가능':'준비 중'}</span></div>`).join('')}</details>`}).join('');
+        const grouped=new Map();
+        function folderItems(teacher,folder){
+          const key=`${teacher}\u0000${folder||'기본 폴더'}`;
+          if(!grouped.has(key))grouped.set(key,[]);
+          return grouped.get(key);
+        }
+        for(const item of lectures)folderItems(item.teacher_id,item.folder_name).push(item);
+        for(const row of enrollment.data||[]){
+          for(const folder of row.folder_names||[])folderItems(row.teacher_id,folder);
+        }
+        const emptyText=lectures.length===100?'최근 100개 강의 중 이 폴더에 표시할 강의가 없습니다.':'아직 등록된 강의가 없습니다.';
+        if(!grouped.size&&!enrollment.error){if(host)host.innerHTML='<p class="notice">이용할 수 있는 강의가 아직 없습니다. 강사에게 이메일 등록을 요청해 주세요.</p>';fillStudentLectureOptions([]);return}
+        if(host)host.innerHTML=[...grouped.entries()].map(([key,items])=>{const folder=key.split('\u0000')[1];return `<details class="student-folder"><summary class="student-folder-title">${escapeHTML(folder)}</summary>${items.map(item=>`<div class="library-row"><span><strong>${escapeHTML(item.title)}</strong><small>${item.status==='ready'?'강의 내용 분석 완료':item.status==='processing'?'강의 내용을 분석하고 있습니다':item.status==='failed'?'분석을 완료하지 못했습니다':'강의 분석 대기 중'}</small></span><span class="pill">${item.status==='ready'?'이용 가능':'준비 중'}</span></div>`).join('')||`<p class="notice">${emptyText}</p>`}</details>`}).join('');
+        if(host&&enrollment.error)host.insertAdjacentHTML('beforeend','<p class="notice">수강 폴더 일부를 불러오지 못했습니다.</p>');
         fillStudentLectureOptions(lectures);
       }catch(error){if(host)host.innerHTML=`<p class="notice">강의 목록을 불러오지 못했습니다: ${escapeHTML(publicMessage(error,'잠시 후 다시 시도해 주세요.'))}</p>`}
     }

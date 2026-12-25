@@ -286,3 +286,20 @@ test('trace coordinates match static SVG and preserve discontinuities',()=>{
   assert.equal(m.Y(m.curves[0].f(1)),97.5);
   assert.ok(Number.isNaN(m.curves[1].f(Math.PI/2)));
 });
+
+test('student folders include empty assignments and keep teachers separate',async()=>{
+  const host={};let options,lectures=[];
+  const client={rpc:async()=>{},from:table=>({select:()=>table==='teacher_students'
+    ?{data:[{teacher_id:'a',folder_names:['수학','수학']},{teacher_id:'b',folder_names:['수학']}]}
+    :{order:()=>({limit:()=>({data:lectures})})}})};
+  const load=vm.runInNewContext(html.slice(html.indexOf('async function loadStudentWorkspace'),html.indexOf('function fillStudentLectureOptions'))+';loadStudentWorkspace',{
+    document:{getElementById:()=>host},authClient:client,refreshQuestionUsage:async()=>{},escapeHTML:s=>s,fillStudentLectureOptions:v=>options=v});
+  await load();
+  assert.equal(host.innerHTML.match(/아직 등록된 강의/g).length,2);
+  assert.equal(options.length,0);
+  lectures=[{teacher_id:'a',folder_name:'수학',title:'미분',status:'ready'}];
+  await load();
+  assert.equal(host.innerHTML.match(/<details class="student-folder">/g).length,2);
+  assert.equal(host.innerHTML.match(/아직 등록된 강의/g).length,1);
+  assert.equal(options.length,1);
+});

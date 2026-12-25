@@ -1,3 +1,4 @@
+import { questionFields, enrollmentFields } from "../_shared/student-access.ts";
 import { seal, unseal } from "../_shared/analysis-crypto.ts";
 import { publicTeachingProfile } from "../_shared/answer-profile.ts";
 import { publicAnswerError } from "../_shared/public-errors.ts";
@@ -187,9 +188,13 @@ Deno.serve(async (request) => {
         return json({ error: "질문 정보를 확인할 수 없습니다." }, 400);
       }
       const { data: question, error: questionError } = await service.from("student_questions")
-        .select("id,student_id,lecture_id,question_text,image_path,mime_type,status,answer_text")
+        .select(questionFields)
         .eq("id", questionId).eq("student_id", user.id).maybeSingle();
-      if (questionError || !question) return json({ error: "질문을 찾을 수 없습니다." }, 404);
+      if (questionError) {
+        console.error("Student question lookup failed", requestId, questionError.code);
+        return json({ error: "답변 상태 확인이 중단됐습니다. 잠시 후 다시 확인해 주세요." }, 503);
+      }
+      if (!question) return json({ error: "질문을 찾을 수 없습니다." }, 404);
       if (!question.lecture_id) return json({ error: "연결된 강의를 찾을 수 없습니다." }, 400);
       if (followUp) {
         baseAnswer = question.answer_text;
@@ -205,8 +210,12 @@ Deno.serve(async (request) => {
       if (lectureError || !data || data.status !== "ready") return json({ error: "강의 분석이 완료된 뒤 질문할 수 있습니다." }, 409);
       lecture = data;
       const { data: enrollment, error: enrollmentError } = await service.from("teacher_students")
-        .select("folder_names").eq("teacher_id", lecture.teacher_id).eq("student_id", user.id).maybeSingle();
-      if (enrollmentError || !enrollment || !Array.isArray(enrollment.folder_names)
+        .select(enrollmentFields).eq("teacher_id", lecture.teacher_id).eq("student_id", user.id).maybeSingle();
+      if (enrollmentError) {
+        console.error("Student enrollment lookup failed", requestId, enrollmentError.code);
+        return json({ error: "이용 권한을 확인할 수 없습니다." }, 503);
+      }
+      if (!enrollment || !Array.isArray(enrollment.folder_names)
         || !enrollment.folder_names.includes(lecture.folder_name)) {
         return json({ error: "이 강의를 이용할 권한이 없습니다." }, 403);
       }

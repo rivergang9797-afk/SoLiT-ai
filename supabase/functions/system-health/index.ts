@@ -1,3 +1,4 @@
+import { checkStudentAccess } from "../_shared/student-access.ts";
 import { cleanupOriginals } from "../_shared/original-cleanup.ts";
 import { cleanupReaders, grantStore } from "../_shared/drive-reader.ts";
 import { workerChecks } from "../_shared/worker-health.ts";
@@ -78,10 +79,15 @@ Deno.serve(async req=>{
         if(!r.ok||!(await r.text()).includes("SoLiT"))throw Error();
         return "홈페이지 HTTP 응답 정상";
       }),
-      probe("database",async()=>{
-        const {error}=await service.from("profiles").select("id",{head:true,count:"exact"}).limit(1);
-        if(error)throw error; return "DB 읽기 정상";
-      }),
+      (async()=>{
+        try {
+          const {error}=await service.from("profiles").select("id,role").limit(0);
+          if(error)return make("database","offline","계정 정보 조회 실패");
+          const issue=await checkStudentAccess(service);
+          return issue ? make("database","degraded",issue)
+            : make("database","operational","계정·학생 질문·수강 정보 조회 및 답변 저장 권한 확인");
+        } catch {return make("database","offline","DB 연결 또는 권한 검사 실패");}
+      })(),
       probe("auth",async()=>{
         const r=await http(url+"/auth/v1/settings",{headers:{apikey:env("SUPABASE_ANON_KEY")}});
         if(!r.ok||typeof (await r.json())!=="object")throw Error();return "Auth 설정 API 정상 (로그인 자체는 미검증)";

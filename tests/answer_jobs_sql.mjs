@@ -15,6 +15,18 @@ await db.exec(fs.readFileSync('supabase/migrations/20261222000100_answer_jobs.sq
 const q=async sql=>(await db.query(sql)).rows
 const insert=`insert into solit_answer_jobs(owner_id,lecture_id,question_id,kind,payload) values ('${u}','${u}','${u}','student','{}') returning id`
 const status=async expected=>assert.equal((await q('select status from student_questions'))[0].status,expected)
+await db.exec(`alter table student_questions add question_text text, add image_path text, add mime_type text;
+create table teacher_students(teacher_id uuid,student_id uuid,folder_names text[]);
+set role service_role`)
+const lookup="select id,student_id,lecture_id,question_text,image_path,mime_type,status,answer_text from student_questions"
+await assert.rejects(q(lookup),{code:'42501'})
+await db.exec("reset role")
+await db.exec(fs.readFileSync('supabase/migrations/20261225000200_student_answer_access.sql','utf8'))
+await db.exec("set role service_role")
+assert.equal((await q(lookup)).length,1)
+await q("select teacher_id,student_id,folder_names from teacher_students limit 0")
+assert.equal((await q("select solit_student_answer_access() ok"))[0].ok,true)
+await assert.rejects(q("update student_questions set question_text='changed'"),{code:'42501'})
 const [{id}]=await q(insert)
 await status('processing')
 await assert.rejects(q(insert))
@@ -24,7 +36,10 @@ assert.equal((await q(claim)).length,0)
 await q("update solit_answer_jobs set status='answered',answer='hello'")
 await status('answered')
 assert.equal((await q('select payload from solit_answer_jobs'))[0].payload,null)
-await db.exec("set role authenticated")
+await db.exec("reset role; revoke update(answer_text) on student_questions from service_role; set role service_role")
+assert.equal((await q("select solit_student_answer_access() ok"))[0].ok,false)
+await db.exec("reset role; set role authenticated")
+await assert.rejects(q("select solit_student_answer_access()"),{code:'42501'})
 await assert.rejects(q('select * from solit_answer_jobs'))
 const read=async()=> (await q(`select solit_answer_result('${id}') as x`))[0].x
 assert.deepEqual(await read(),{status:'answered',answer:'hello'})

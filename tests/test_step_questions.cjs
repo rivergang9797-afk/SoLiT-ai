@@ -47,9 +47,13 @@ test('select, retry, send once and restore saved explanation',{skip:!JSDOM},asyn
   assert.equal(get('.step-quote span').textContent,'차수를 결정 $2^n$');
   const input=get('textarea'),send=get('.step-send button');
   input.value='왜?';input.dispatchEvent(new window.Event('input'));
-  await send.onclick();
+  const pending=send.onclick();
+  assert.ok(get('.answer-loading'));
+  await pending;
+  assert.equal(get('.answer-loading'),null);
   assert.equal(input.value,'왜?');assert.equal(send.disabled,false);
   await Promise.all([send.onclick(),send.onclick()]);
+  assert.equal(get('.answer-loading'),null);
   assert.equal(calls.length,2);assert.equal(calls[1].difficulty,'왜?');
   assert.equal(calls[1].selectedText,'차수를 결정 $2^n$');
   assert.equal(get('textarea'),null);
@@ -59,5 +63,33 @@ test('select, retry, send once and restore saved explanation',{skip:!JSDOM},asyn
   await get('.answer-step-actions .quiet').onclick();
   assert.equal(calls[2].difficulty,'');assert.equal(calls[2].selectedText,'');
   assert.ok(get('textarea'));
+  dom.window.close();
+});
+test('completed steps fold and reopen without losing results, old answers or drafts',{skip:!JSDOM},async()=>{
+  const dom=new JSDOM('<main></main>');
+  const {window}=dom,{document}=window,host=document.querySelector('main');
+  window.HTMLElement.prototype.scrollIntoView=()=>{};
+  const show=vm.runInNewContext(html.slice(html.indexOf('function renderEvaluationMarkdown'),html.indexOf('async function waitForAnswer'))+';showGuidedAnswer',{
+    window,document,clearMath(){},typesetMath(){},renderTutorInlineMath:t=>t,clearTimeout(){},setTimeout:fn=>fn()
+  });
+  for(const tail of ['','\n@result 1\n핵심 결과\n@end']){
+    await show(host,'### 1. 첫 단계\n상세 풀이\n### 결론\n정답'+tail,()=>assert.fail());
+    const card=host.firstElementChild;
+    card.querySelector('textarea').value='작성 중';
+    card.querySelector('.answer-step-actions .primary').click();
+    await new Promise(resolve=>setImmediate(resolve));
+    const toggle=card.querySelector('.step-fold');
+    assert.equal(toggle.getAttribute('aria-expanded'),'false');
+    assert.equal(toggle.textContent,'STEP 1 · 첫 단계');
+    assert.equal(card.classList.contains('is-folded'),true);
+    assert.equal(!!card.querySelector('.step-main > .step-result'),!!tail);
+    toggle.click();
+    assert.equal(toggle.getAttribute('aria-expanded'),'true');
+    assert.equal(card.querySelector('textarea').value,'작성 중');
+    toggle.click();
+    assert.equal(host.children.length,2);
+    host.lastElementChild.querySelector('.answer-step-actions .primary').click();
+    assert.equal(host.lastElementChild.classList.contains('is-folded'),false);
+  }
   dom.window.close();
 });

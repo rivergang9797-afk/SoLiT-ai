@@ -303,3 +303,109 @@ test('student folders include empty assignments and keep teachers separate',asyn
   assert.equal(host.innerHTML.match(/아직 등록된 강의/g).length,1);
   assert.equal(options.length,1);
 });
+test('lecture concept and application stay under the heading, escaped and math-ready',()=>{
+  const result=render('### 교점 찾기\r\n@lecture\r\n개념: 합은 $3a$\r\n적용: <img> 접점은\r\n두 번 셉니다.\r\n@end\r\n본문');
+  assert.match(result,/<h4>교점 찾기<\/h4><div class="step-lecture-callout">/);
+  assert.ok(result.includes('<strong>합은 \\(3a\\)</strong><p>&lt;img&gt; 접점은 두 번 셉니다.</p></div><p>본문</p>'));
+  assert.doesNotMatch(result,/@lecture|@end/);
+  assert.equal(render('**기존 해설**'),'<p><strong>기존 해설</strong></p>');
+  assert.equal(render('@lecture\n개념: 미완성\n### 다음 단계\n풀이'),'<p>개념: 미완성</p><h4>다음 단계</h4><p>풀이</p>');
+});
+test('lecture markers also work inline and with mixed line breaks',()=>{
+  for(const a of [' ','\n',''])for(const b of [' ','\n','']){
+    const out=render('### 대칭성\n@lecture'+a+'개념: 도함수의 대칭축 적용: 두 입력값은 서로 대칭입니다.'+b+'@end\n\n본문');
+    assert.match(out,/<strong>도함수의 대칭축<\/strong><p>두 입력값은 서로 대칭입니다\.<\/p><\/div><p>본문<\/p>/);
+    assert.doesNotMatch(out,/@lecture|@end/);
+  }
+});
+test('guided steps use the demo heading without duplicate numbers or uppercase math',async()=>{
+  const element=()=>({isConnected:true,style:{},append(...children){this.children=children}});
+  const reveal=vm.runInNewContext(html.slice(html.indexOf('function answerStepHeading'),html.indexOf('// MathJax glyphs'))+
+    html.match(/    function escapeHTML.*\n    function renderTutorInlineMath.*/)[0]+';revealGeneratedAnswer',
+    {document:{createElement:element},clearTimeout(){},clearMath(){},window:{},setTimeout:fn=>fn(),renderEvaluationMarkdown:render});
+  for(const prefix of ['1. ','STEP 2 · ','3단계: ','']){
+    const node=element();
+    await reveal(node,'### '+prefix+'$g(1)$ 구하기\n\n본문',3);
+    const [label,body]=node.children;
+    assert.equal(label.className,'step-label');
+    assert.equal(label.innerHTML,'<span>STEP 3 ·</span> \\(g(1)\\) 구하기');
+    assert.equal(body.innerHTML,'<p>본문</p>');
+  }
+  const simple=element();
+  await reveal(simple,'일반 풀이',1);
+  assert.equal(simple.innerHTML,'<p>일반 풀이</p>');
+});
+test('trailing result blocks attach only to matching non-final headings',()=>{
+  const {guidedAnswerParts:parse,renderReviewedAnswer:review}=vm.runInNewContext(
+    html.slice(html.indexOf('function guidedAnswerParts'),html.indexOf('async function showGuidedAnswer'))+
+    ';({guidedAnswerParts,renderReviewedAnswer})',{renderEvaluationMarkdown:render});
+  const body='### A\n본문\n### B\n계산\n### C\n정답';
+  const tail='\n@result 2\n$x=2$\n@end\n@result 1\n조건 <img>\n@end';
+  const answer=body+tail+'\n@result 3\n정답\n@end\n@result 7\n범위 밖\n@end';
+  const parsed=parse(answer.replaceAll('\n','\r\n'));
+  assert.equal(parsed.steps.length,3);
+  assert.equal(parsed.steps[2],'### C\n정답');
+  assert.deepEqual(Array.from(parsed.results,pair=>[...pair]),[[1,'$x=2$'],[0,'조건 <img>']]);
+  assert.match(review(answer),/조건 &lt;img&gt;.*<h4>B.*여기까지 구한 것.*x=2.*<h4>C/);
+  assert.doesNotMatch(review(answer),/@result|@end|범위 밖/);
+  assert.equal(parse(body+tail+tail).results.size,0);
+  assert.equal(parse(body+'\n@result 1\n미완성').results.size,0);
+  assert.equal(parse(body).results.size,0);
+  const edge=require('node:fs').readFileSync('supabase/functions/answer-student-question/index.ts','utf8');
+  const split=vm.runInNewContext(edge.slice(edge.indexOf('function answerSteps'),edge.indexOf('Deno.serve(')).replace('answer: string','answer')+';answerSteps');
+  assert.deepEqual([...split(answer)],[...parsed.steps]);
+});
+test('only the signed-in admin student can select and submit past three answers',()=>{
+  const select={},notice={};
+  const ctx={document:{getElementById:id=>id==='student-question-quota'?notice:select},lastAuthUserId:'a',studentReadyLectures:[],escapeHTML:s=>s};
+  vm.runInNewContext(html.slice(html.indexOf('let studentQuestionUsage='),html.indexOf('function studentQuotaReached')+html.slice(html.indexOf('function studentQuotaReached')).indexOf('\n    }')+6)+
+    html.slice(html.indexOf('function fillStudentLectureOptions'),html.indexOf('async function functionErrorMessage'))+
+    ";studentQuestionUsage.set('L',3)",ctx);
+  for(const [role,admin,owner,allowed] of [['student',true,'a',true],['student',true,'b',false],['student',false,'a',false],['teacher',true,'a',false]]){
+    ctx.setStudentQuota('a',{role,is_admin:admin});
+    ctx.lastAuthUserId=owner;
+    ctx.fillStudentLectureOptions([{id:'L',title:'수학',status:'ready'}]);
+    assert.equal(ctx.studentQuotaReached('L'),!allowed);
+    assert.equal(select.innerHTML.includes('disabled'),!allowed);
+    assert.equal(select.innerHTML.includes('질문 무제한'),allowed);
+  }
+  ctx.setStudentQuota(null,null);
+  assert.match(notice.textContent,/3회/);
+});
+test('admin teacher exemption follows lecture and signed-in student',async()=>{
+  const select={},notice={};
+  const ctx={document:{getElementById:id=>id==='student-question-quota'?notice:select},lastAuthUserId:'s',studentReadyLectures:[],escapeHTML:s=>s,
+    authClient:{rpc:async name=>{assert.equal(name,'solit_my_unlimited_lectures');return {data:['A']}},
+      from:()=>({select(){return this},eq(){return this},data:['A','B'].flatMap(lecture_id=>Array(3).fill({lecture_id}))})}};
+  vm.runInNewContext(html.slice(html.indexOf('let studentQuestionUsage='),html.indexOf('let studentReadyLectures='))+
+    html.slice(html.indexOf('async function refreshQuestionUsage'),html.indexOf('async function functionErrorMessage')),ctx);
+  ctx.setStudentQuota('s',{role:'student',is_admin:false});
+  await ctx.refreshQuestionUsage();
+  ctx.fillStudentLectureOptions(['A','B'].map(id=>({id,title:id,status:'ready'})));
+  assert.match(select.innerHTML,/value="A" >[^<]*무제한/);
+  assert.match(select.innerHTML,/value="B" disabled>[^<]*3\/3회/);
+  assert.equal(ctx.studentQuotaReached('A'),false);
+  assert.equal(ctx.studentQuotaReached('B'),true);
+  ctx.setStudentQuota(null,null);
+  assert.equal(ctx.unlimitedStudentQuestions('A'),false);
+});
+test('student button follows real queue states, elapsed time, and retry reset',async()=>{
+  const button={dataset:{},append(node){this.lastElementChild=node}};
+  const states=[];
+  let now=0;
+  const ctx={lastAuthUserId:'s',retryStudentQuestionId:null,Date:{now:()=>now},
+    document:{getElementById:()=>button,createElement:()=>({setAttribute(){}})},
+    setTimeout(fn,ms){states.push(button.textContent+button.lastElementChild.textContent);now+=ms;fn()},
+    authClient:{functions:{invoke:async()=>({data:{status:'queued',jobId:'j'}})},
+      rpc:async()=>({data:now===3000?{status:'running'}:{status:'answered',answer:'정답'}})}};
+  vm.runInNewContext(source+html.slice(html.indexOf('function studentProgress('),html.indexOf('function studentResultMessage(')),ctx);
+  assert.equal(await ctx.generateStudentAnswer('q'),'정답');
+  assert.deepEqual(states,['생성 대기 중…','해설 생성 중… · 0:03']);
+  assert.equal(button.textContent,'해설 표시 중…');
+  ctx.studentProgress(null);
+  assert.equal(button.textContent,'질문하기');
+  ctx.retryStudentQuestionId='q';
+  ctx.studentProgress(null);
+  assert.equal(button.textContent,'답변 다시 요청');
+  assert.equal(button.dataset.progress,undefined);
+});

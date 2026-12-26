@@ -325,6 +325,19 @@
     #teacher-preview-submit[data-state="error"]{background:#a13f36;border-color:#a13f36}
     #teacher-preview-submit[data-state="success"]{background:#246a50;border-color:#246a50}
     #teacher-preview-submit[data-state="busy"]{opacity:.85}
+    @keyframes answer-spin{to{transform:rotate(1turn)}}
+    #student-question-submit[data-progress]::before,
+    #teacher-preview-submit[data-state="busy"]::before,
+    .answer-step [role="status"].answer-loading::before{
+      content:"";display:inline-block;box-sizing:border-box;width:1.12em;height:1.12em;
+      flex:none;margin-right:.55em;vertical-align:-.17em;border:2px solid currentColor;
+      border-right-color:transparent;border-radius:50%;animation:answer-spin .8s linear infinite;
+    }
+    @media(prefers-reduced-motion:reduce){
+      #student-question-submit[data-progress]::before,
+      #teacher-preview-submit[data-state="busy"]::before,
+      .answer-step [role="status"].answer-loading::before{animation:none!important}
+    }
     .teacher-lecture-meta{display:flex;align-items:center;gap:10px;min-width:0;padding-top:9px;border-top:1px solid #ece7de;color:var(--muted);font-size:12px}
     .teacher-lecture-meta-label{flex:none;font-weight:700;color:#59675f;display:inline-flex;align-items:center;gap:5px}
     .original-deleted{position:relative;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;color:#17634c;background:#e0f1e7;cursor:help}
@@ -488,6 +501,21 @@
     @media(max-width:800px){.teacher-dashboard-grid{grid-template-columns:minmax(0,1fr)}}
     .answer-step{margin:0 0 14px;padding:14px;border:1px solid #d7dfd6;border-radius:12px;background:#fafaf5}
     .answer-step{position:relative}
+    .answer-step.is-folded>:not(.step-main),
+    .answer-step.is-folded>.step-main>:not(.step-label):not(.step-result){display:none!important}
+    .answer-step.is-folded h4.step-label{margin:0}
+    .answer-step.is-folded .step-result{margin:12px 0 0}
+    .step-fold{display:flex;align-items:center;gap:10px;width:100%;padding:0;border:0;background:transparent;color:inherit;font:inherit;letter-spacing:inherit;text-align:left;cursor:pointer}
+    .step-fold::before{content:"✓";color:#387959}
+    .step-fold::after{content:"";flex:none;width:8px;height:8px;margin:0 6px 0 auto;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(225deg)}
+    .step-fold[aria-expanded="false"]::after{transform:rotate(45deg)}
+    .answer-step .step-label .step-fold-title{white-space:normal;min-width:0}
+    .step-result{margin:18px 0 8px;padding:14px 18px;background:#f7f1e4;border-radius:10px;color:#463e30;overflow-wrap:anywhere}
+    .step-result>strong{display:block;font-size:14px;font-weight:800;color:#745625}
+    .step-result>p{margin:6px 0;line-height:1.7}
+    .step-result .evaluation-math{background:transparent;margin:6px 0;padding:0;overflow-x:auto}
+    .answer-step h4.step-label{margin:0 0 12px;line-height:1.55;text-transform:none;overflow-wrap:anywhere}
+    .answer-step .step-label span{white-space:nowrap}
     .step-question{margin-top:18px;padding:12px;border:1px solid #cadad1;border-radius:12px;background:white}
     .step-question textarea{display:block;width:100%;min-height:52px;padding:4px;resize:vertical;font:inherit;line-height:1.5;border:none;background:white}
     .step-send,.step-quote:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
@@ -666,7 +694,7 @@
     <section class="page" id="student-lecture">
       <div class="shell workspace">
         <div class="section-head"><div><p class="eyebrow">STUDENT QUESTIONS</p><h2>질문하기</h2></div><button class="button quiet" onclick="go('student-dashboard')">← 내 강의</button></div>
-        <form class="panel" id="student-question-form" onsubmit="submitStudentQuestion(event)"><div class="panel-title"><div><h3>새 질문</h3><p>문제 사진을 올리면 강의 분석 내용에 연결해 해설합니다.</p></div><span class="pill">내 질문</span></div><p class="notice">무료 이용 한도: 강의별 질문 3회</p><label class="field-label" for="student-question-lecture">강의</label><select class="field" id="student-question-lecture"><option value="">등록된 강의 선택</option></select><label class="field-label" for="student-question-text">질문 (선택)</label><textarea class="field" id="student-question-text" maxlength="3000" placeholder="어느 부분이 막혔는지 적어 주세요."></textarea><label class="upload-zone" for="student-question-file" style="margin-top:12px"><input id="student-question-file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"><span class="upload-icon">↑</span><strong>문제 사진 또는 PDF 선택</strong><img class="question-file-preview" id="student-question-file-image" alt="첨부한 문제 미리보기" hidden><span>또는 파일을 여기로 끌어다 놓으세요</span><span>JPG, PNG, WebP, PDF · 최대 10MB</span></label><div class="file-state" id="student-question-state" aria-live="polite"></div><button class="button primary" id="student-question-submit" type="submit" style="width:100%;margin-top:14px">질문 등록</button></form>
+        <form class="panel" id="student-question-form" onsubmit="submitStudentQuestion(event)"><div class="panel-title"><div><h3>새 질문</h3><p>문제 사진을 올리면 강의 분석 내용에 연결해 해설합니다.</p></div><span class="pill">내 질문</span></div><p class="notice" id="student-question-quota">무료 이용 한도: 강의별 질문 3회</p><label class="field-label" for="student-question-lecture">강의</label><select class="field" id="student-question-lecture"><option value="">등록된 강의 선택</option></select><label class="upload-zone" for="student-question-file" style="margin-top:12px"><input id="student-question-file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"><span class="upload-icon">↑</span><strong>문제 사진 또는 PDF 선택</strong><img class="question-file-preview" id="student-question-file-image" alt="첨부한 문제 미리보기" hidden><span>또는 파일을 여기로 끌어다 놓으세요</span><span>JPG, PNG, WebP, PDF · 최대 10MB</span></label><label class="field-label" for="student-question-text">질문 (선택)</label><textarea class="field" id="student-question-text" maxlength="3000" placeholder="어느 부분이 막혔는지 적어 주세요."></textarea><div class="file-state" id="student-question-state" aria-live="polite"></div><button class="button primary" id="student-question-submit" aria-live="polite" type="submit" style="width:100%;margin-top:14px">질문하기</button></form>
         <section class="panel" id="student-answer-result" hidden aria-live="polite" style="margin-top:16px"><div class="panel-title"><div><h3>강의 내용에 연결한 해설</h3><p>선택한 강의의 분석 내용과 문제를 함께 참고했습니다.</p></div><span class="pill">SoLiT</span></div><div id="student-answer-content" class="student-answer-content"></div></section>
         <section class="panel" style="margin-top:16px"><div class="panel-title"><div><h3>최근 질문</h3><p>AI 해설은 생성 즉시 볼 수 있습니다. 다시 열면 최신 수정본과 검수 상태를 확인할 수 있습니다.</p></div><button class="button quiet" onclick="loadRecentQuestions()">새로고침</button></div><div id="recent-questions"></div></section>
       </div>
@@ -974,6 +1002,21 @@
     };
     let teacherPreviewUsage=new Map();
     let studentQuestionUsage=new Map();
+    let studentAdminId=null,quotaOwner=null;
+    let unlimitedLectures=new Set();
+    function setStudentQuota(userId,profile){
+      if(quotaOwner!==userId)unlimitedLectures.clear();
+      quotaOwner=userId;
+      studentAdminId=profile?.role==='student'&&profile.is_admin===true?userId:null;
+      document.getElementById('student-question-quota').textContent=studentAdminId?'관리자 · 질문 무제한':'무료 이용 한도: 강의별 질문 3회';
+    }
+    function unlimitedStudentQuestions(id){
+      return !!lastAuthUserId&&(studentAdminId===lastAuthUserId||
+        (quotaOwner===lastAuthUserId&&unlimitedLectures.has(id)));
+    }
+    function studentQuotaReached(id){
+      return !unlimitedStudentQuestions(id)&&(studentQuestionUsage.get(id)||0)>=3;
+    }
     let studentReadyLectures=[];
     if(authConfigured){try{authClient=window.supabase.createClient(authConfig.url,authConfig.publishableKey)}catch(error){console.warn('로그인 서비스를 초기화하지 못했습니다.')}}
     function setHeaderAuthState(isLoggedIn){
@@ -990,6 +1033,7 @@
         document.getElementById('review-list').replaceChildren();document.getElementById('recent-questions').replaceChildren();
         document.getElementById('student-answer-result').hidden=true;
         retryStudentQuestionId=null;lockStudentQuestionInputs(false);
+        setStudentQuota(null,null);studentQuestionUsage.clear();
         teacherIsAdmin=false;updateTeacherDemoButtons(false);
         document.getElementById('admin-reports').replaceChildren();
         for(const id of ['report-panel','system-health-panel','operator-drive-panel'])document.getElementById(id).hidden=true;
@@ -1603,10 +1647,27 @@
     function renderEvaluationMarkdown(markdown){
       const escape=value=>value.replace(/[&<>\"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[char]));
       const inline=value=>escape(value).replace(/\$\$([\s\S]+?)\$\$/g,'\\[$1\\]').replace(/\$([^$\n]+)\$/g,'\\($1\\)').replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
-      const lines=markdown.split(/\r?\n/);const blocks=[];let paragraph=[];let list=[];let math=[];let inMath=false;
+      // Models may place the opening or closing marker on the same line as the fields.
+      const lines=markdown.replace(/^[ \t]*@lecture(?=[ \t]*개념[ \t]*[:：])/gm,'@lecture\n')
+        .replace(/([^\r\n])@end[ \t]*(?=\r?$)/gm,'$1\n@end').split(/\r?\n/);
+      const blocks=[];let paragraph=[];let list=[];let math=[];let inMath=false;
       const flushParagraph=()=>{if(paragraph.length){blocks.push(`<p>${inline(paragraph.join(' '))}</p>`);paragraph=[];}};
       const flushList=()=>{if(list.length){blocks.push(`<ul>${list.map(item=>`<li>${inline(item)}</li>`).join('')}</ul>`);list=[];}};
-      for(const line of lines){
+      for(let i=0;i<lines.length;i++){
+        const line=lines[i];
+        if(!inMath&&line.trim()==='@lecture'){
+          flushParagraph();flushList();
+          let end=i+1;
+          while(end<lines.length&&!/^(@end$|@lecture$|@graph\s|#{2,4}\s|\$\$$)/.test(lines[end].trim()))end++;
+          const fields=lines.slice(i+1,end).map(row=>row.trim()).filter(Boolean);
+          const match=fields.join(' ').match(/^개념\s*[:：]\s*(.+?)\s+적용\s*[:：]\s*(.+)$/);
+          if(lines[end]?.trim()==='@end'&&match){
+            blocks.push(`<div class="step-lecture-callout"><small>강의에서 가져온 판단</small><strong>${inline(match[1])}</strong><p>${inline(match[2])}</p></div>`);
+            i=end;
+          }
+          continue;
+        }
+        if(!inMath&&line.trim()==='@end')continue;
         if(!inMath&&line.trim().startsWith('@graph ')){
           flushParagraph();flushList();
           try{
@@ -1637,17 +1698,35 @@
       if(math.length)blocks.push(`<div class="evaluation-math">\\[${escape(math.join('\n'))}\\]</div>`);
       return blocks.join('');
     }
-    function revealGeneratedAnswer(element,answer){
+    function answerStepHeading(answer,number){
+      const heading=answer.match(/^#{2,4}[ \t]+([^\r\n]+)(?:\r?\n|$)/);
+      if(!heading||!number)return null;
+      const title=heading[1].trim().replace(/^\*\*(.+)\*\*$/,'$1')
+        .replace(/^(?:(?:step\s*\d+|\d+\s*단계)\s*[.·:：)\-]?\s*|\d+[.)]\s+|\(\d+\)\s+)/i,'')
+        .replace(/^\*\*(.+)\*\*$/,'$1');
+      return {title,rest:answer.slice(heading[0].length).trimStart()};
+    }
+    function revealGeneratedAnswer(element,answer,stepNumber){
       clearTimeout(element.answerRevealTimer);clearMath(element);
       element.textContent='';element.style.whiteSpace='pre-wrap';
-      const chars=Array.from(answer.replace(/^\s*@graph .*$/gm,'[그래프]'));let offset=0;
+      const heading=answerStepHeading(answer,stepNumber);
+      let content=element;
+      if(heading){
+        const label=document.createElement('h4');
+        label.className='step-label';
+        label.innerHTML=`<span>STEP ${stepNumber} ·</span> ${renderTutorInlineMath(heading.title)}`;
+        content=document.createElement('div');
+        element.append(label,content);
+        answer=heading.rest;
+      }
+      const chars=Array.from(answer.replace(/^[ \t]*@lecture\b[ \t]*|@end[ \t]*(?=\r?$)/gm,'').replace(/^\s*@graph .*$/gm,'[그래프]'));let offset=0;
       const chunkSize=Math.max(2,Math.ceil(chars.length/260));
       return new Promise(resolve=>{
         const writeChunk=()=>{
           if(!element.isConnected){resolve();return}
-          element.textContent+=chars.slice(offset,offset+chunkSize).join('');offset+=chunkSize;
+          content.textContent+=chars.slice(offset,offset+chunkSize).join('');offset+=chunkSize;
           if(offset<chars.length){element.answerRevealTimer=setTimeout(writeChunk,14);return}
-          element.innerHTML=renderEvaluationMarkdown(answer);element.style.whiteSpace='';
+          content.innerHTML=renderEvaluationMarkdown(answer);element.style.whiteSpace='';
           if(window.MathJax?.typesetPromise)window.MathJax.typesetPromise([element]).catch(error=>console.warn('Answer math rendering failed:',error));
           resolve();
         };
@@ -1693,6 +1772,29 @@
       button.hidden=false;
       activeQuoteButton=button;
     });
+    function guidedAnswerParts(answer){
+      const [main,...tail]=answer.split(/^[ \t]*@result\b/m);
+      const steps=main.replace(/\r\n/g,'\n').split(/\n(?=#{2,4}\s)/).map(step=>step.trim()).filter(Boolean);
+      const results=new Map(),seen=new Set();
+      const headings=steps.map((step,i)=>/^#{2,4}\s/.test(step)?i:-1).filter(i=>i>=0);
+      for(const raw of tail){
+        const block=raw.trim().match(/^(\d+)\s+([\s\S]+?)\s*@end$/);
+        if(!block)continue;
+        const number=Number(block[1]),text=block[2].trim();
+        if(number<1||number>=headings.length||!text||/(@end|@lecture|@graph|^#{2,4}\s)/m.test(text))continue;
+        const index=headings[number-1];
+        if(seen.has(index)){results.delete(index);continue}
+        seen.add(index);results.set(index,text);
+      }
+      return {steps,results};
+    }
+    function stepResultHTML(text){
+      return text?`<aside class="step-result"><strong>여기까지 구한 것</strong>${renderEvaluationMarkdown(text)}</aside>`:'';
+    }
+    function renderReviewedAnswer(answer){
+      const {steps,results}=guidedAnswerParts(answer);
+      return steps.map((step,i)=>renderEvaluationMarkdown(step)+stepResultHTML(results.get(i))).join('');
+    }
     async function showGuidedAnswer(element,answer,requestHelp,prior=[]){
       clearMath(element);
       element.replaceChildren();
@@ -1701,12 +1803,16 @@
       else if(prior===null){
         const note=document.createElement('p');note.textContent='검수 상태를 불러오지 못했습니다. 최근 질문에서 다시 열어 주세요.';element.append(note);
       }
-      const steps=answer.replace(/\r\n/g,'\n').split(/\n(?=#{2,4}\s)/).map(step=>step.trim()).filter(Boolean);
+      const {steps,results}=guidedAnswerParts(answer);
       async function showStep(index){
         const card=document.createElement('section');card.className='answer-step';
-        const body=document.createElement('div');card.append(body);element.append(card);
+        const body=document.createElement('div');body.className='step-main';card.append(body);element.append(card);
         if(index)card.scrollIntoView({behavior:'smooth',block:'start'});
-        await revealGeneratedAnswer(body,steps[index]);
+        await revealGeneratedAnswer(body,steps[index],index+1);
+        if(card.isConnected&&results.has(index)){
+          body.insertAdjacentHTML('beforeend',stepResultHTML(results.get(index)));
+          typesetMath(body.lastElementChild);
+        }
         if(!card.isConnected)return;
         const actions=document.createElement('div');actions.className='answer-step-actions';
         const next=document.createElement('button');next.type='button';next.className='button primary';next.textContent='여기까지 이해했어요';
@@ -1727,7 +1833,26 @@
         }
         next.addEventListener('click',()=>{
           next.remove();
-          if(index+1<steps.length)void showStep(index+1);
+          if(index+1>=steps.length)return; // Keep the final answer visible.
+          let heading=body.querySelector(':scope > h4.step-label');
+          if(!heading){
+            heading=document.createElement('h4');heading.className='step-label';
+            heading.textContent='STEP '+(index+1);body.prepend(heading);
+          }
+          const toggle=document.createElement('button');
+          toggle.type='button';toggle.className='step-fold';
+          const title=document.createElement('span');title.className='step-fold-title';
+          title.append(...heading.childNodes);toggle.append(title);heading.append(toggle);
+          function fold(collapsed){
+            card.classList.toggle('is-folded',collapsed);
+            toggle.setAttribute('aria-expanded',String(!collapsed));
+            toggle.title=collapsed?'풀이 펼치기':'풀이 접기';
+            const pick=card.querySelector('.step-pick');
+            if(pick)pick.hidden=true;
+          }
+          toggle.onclick=()=>fold(!card.classList.contains('is-folded'));
+          fold(true);
+          void showStep(index+1);
         });
         if(saved||!prior)return;
         body.classList.add('step-source');
@@ -1762,7 +1887,7 @@
           if(input.disabled)return;
           const difficulty=input.value.trim(),selectedText=snippet.textContent;
           next.disabled=help.disabled=input.disabled=send.disabled=remove.disabled=pick.disabled=true;
-          pick.hidden=true;status.hidden=false;status.textContent='보충 설명을 만들고 있습니다…';
+          pick.hidden=true;status.hidden=false;status.classList.add('answer-loading');status.textContent='보충 설명을 만들고 있습니다…';
           try{
             const explanation=await requestHelp(index,steps[index],false,{difficulty,selectedText});
             if(!card.isConnected)return;
@@ -1783,16 +1908,17 @@
             input.value='';snippet.textContent='';quote.hidden=true;
             status.hidden=true;status.textContent='';
           }catch(error){status.textContent=publicMessage(error,'보충 설명을 받지 못했습니다. 다시 시도해 주세요.')}
-          finally{next.disabled=help.disabled=input.disabled=remove.disabled=pick.disabled=false;update()}
+          finally{status.classList.remove('answer-loading');next.disabled=help.disabled=input.disabled=remove.disabled=pick.disabled=false;update()}
         };
       }
       if(steps.length)await showStep(0);
     }
-    async function waitForAnswer(data){
+    async function waitForAnswer(data,onStatus){
       if(!data?.jobId)return data; // Supports the previous synchronous function during rollout.
       const owner=lastAuthUserId;
       const deadline=Date.now()+23*60*1000;
       let failures=0;
+      onStatus?.(data.status);
       while(Date.now()<deadline&&owner===lastAuthUserId){
         await new Promise(resolve=>setTimeout(resolve,3000));
         const {data:result,error}=await authClient.rpc('solit_answer_result',{p_id:data.jobId});
@@ -1801,6 +1927,7 @@
         if(error||!result)break;
         failures=0;
         if(result.status==='answered')return result;
+        if(result.status==='queued'||result.status==='running')onStatus?.(result.status);
         if(result.status==='failed')throw new Error('해설 생성을 완료하지 못했습니다. 다시 요청해 주세요.');
       }
       throw new Error('답변 상태 확인이 중단됐습니다. 잠시 후 다시 확인해 주세요.');
@@ -1835,6 +1962,7 @@
           const state=document.getElementById('student-question-state');
           if(button.disabled||owner!==lastAuthUserId)return;
           button.disabled=action.disabled=true;
+          studentProgress('해설 불러오는 중…');
           try{
             let answer;
             if(row.status==='answered'){
@@ -1842,19 +1970,18 @@
               if(error||!data?.answer_text)throw new Error();
               answer=data.answer_text;
             }else{
-              state.textContent='해설 생성 중…';
+              state.textContent='';
               answer=await generateStudentAnswer(row.id);
             }
             if(owner!==lastAuthUserId)return;
             if(row.id===retryStudentQuestionId){
               retryStudentQuestionId=null;lockStudentQuestionInputs(false);
               document.getElementById('student-question-form').reset();
-              button.textContent='질문 등록';
             }
             state.textContent='';
             await displayStudentAnswer(answer,row.id);
           }catch(error){state.textContent=publicMessage(error,'답변을 확인하지 못했습니다. 최근 질문을 새로고침해 주세요.')}
-          finally{button.disabled=action.disabled=false;if(owner===lastAuthUserId)void loadRecentQuestions(page)}
+          finally{studentProgress(null);button.disabled=action.disabled=false;if(owner===lastAuthUserId)void loadRecentQuestions(page)}
         };
         item.append(label,action);host.append(item);
       }
@@ -1876,9 +2003,10 @@
       if(!authClient){renderPage(gate.login);setAuthStatus(gate.role,'지금은 로그인 서비스를 이용할 수 없습니다. 잠시 후 다시 시도해 주세요.','error');return}
       const {data:{user},error}=await authClient.auth.getUser();
       if(error||!user){renderPage(gate.login);setAuthStatus(gate.role,'이 페이지는 로그인 후 이용할 수 있습니다.','error');return}
-      const {data:profile,error:profileError}=await authClient.from('profiles').select('role').eq('id',user.id).single();
+      const {data:profile,error:profileError}=await authClient.from('profiles').select('role,is_admin').eq('id',user.id).single();
       if(profileError||!profile){renderPage(gate.login);setAuthStatus(gate.role,'계정 정보를 확인할 수 없습니다. 잠시 후 다시 로그인해 주세요.','error');return}
       if(profile.role!==gate.role){renderPage(gate.login);setAuthStatus(gate.role,'이 계정은 해당 페이지에 접근할 수 있는 역할이 아닙니다.','error');return}
+      if(profile.role==='student')setStudentQuota(user.id,profile);
       renderPage(id);
       if(id==='teacher-dashboard')loadTeacherWorkspace();
       if(id==='teacher-preview')loadTeacherLectures();
@@ -2004,9 +2132,10 @@
     }
     async function finishAuth(requestedRole){
       const {data:{user},error}=await authClient.auth.getUser();if(error||!user)throw error||new Error('로그인 계정을 확인하지 못했습니다.');
-      const {data:profile,error:profileError}=await authClient.from('profiles').select('role').eq('id',user.id).single();
+      const {data:profile,error:profileError}=await authClient.from('profiles').select('role,is_admin').eq('id',user.id).single();
       if(profileError||!profile)throw new Error('계정 정보를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.');
       if(profile.role!==requestedRole){await authClient.auth.signOut();throw new Error(`이 계정은 ${profile.role==='teacher'?'강사':'학생'} 계정입니다. 해당 로그인 화면을 이용해 주세요.`)}
+      if(profile.role==='student')setStudentQuota(user.id,profile);
       setAuthStatus(requestedRole,'로그인되었습니다.','success');renderPage(requestedRole==='teacher'?'teacher-dashboard':'student-dashboard');if(requestedRole==='teacher'){recordAppAnalytics('teacher_login_success','role=teacher');loadTeacherWorkspace();startTeacherAnalysisRefresh()}else loadStudentWorkspace();
     }
     function toast(message){
@@ -2752,7 +2881,7 @@
         const body=document.createElement('div');body.className='student-answer-content';
         card.ontoggle=()=>{
           if(card.open&&!body.childNodes.length){
-            body.innerHTML=renderEvaluationMarkdown(row.reported_answer);typesetMath(body);
+            body.innerHTML=renderReviewedAnswer(row.reported_answer);typesetMath(body);
           }
         };
         card.dataset.key=row.report_id+row.reported_at;card.className='answer-step';card.append(label,reason,body);host.append(card);card.open=expanded.has(card.dataset.key);
@@ -2796,7 +2925,7 @@
         let checked='';
         preview.onclick=()=>{
           clearMath(view);checked=input.value.trim();
-          view.innerHTML=renderEvaluationMarkdown(checked);typesetMath(view);
+          view.innerHTML=renderReviewedAnswer(checked);typesetMath(view);
           send.textContent=checked===row.draft.trim()?'검수 완료':'수정 후 학생에게 반영';
           send.disabled=!checked||!!view.querySelector('[data-graph-error]');
           state.textContent=send.disabled?'빈 답변 또는 그래프 형식을 확인해 주세요.':'검수 또는 수정하면 해당 신고도 처리 완료됩니다.';
@@ -2886,9 +3015,15 @@
       finally{button.disabled=false}
     }
     async function refreshQuestionUsage(){
+      if(unlimitedStudentQuestions())return;
       const owner=lastAuthUserId;
-      const {data,error}=await authClient.from('student_questions').select('lecture_id').eq('status','answered').eq('unreadable',false);
-      if(error||owner!==lastAuthUserId)return;
+      const [{data,error},quota]=await Promise.all([
+        authClient.from('student_questions').select('lecture_id').eq('status','answered').eq('unreadable',false),
+        authClient.rpc('solit_my_unlimited_lectures')
+      ]);
+      if(owner!==lastAuthUserId||owner!==quotaOwner)return;
+      if(!quota.error&&Array.isArray(quota.data))unlimitedLectures=new Set(quota.data);
+      if(error)return;
       studentQuestionUsage=new Map();
       for(const row of data)if(row.lecture_id)studentQuestionUsage.set(row.lecture_id,(studentQuestionUsage.get(row.lecture_id)||0)+1);
     }
@@ -2922,7 +3057,12 @@
     function fillStudentLectureOptions(lectures){
       const select=document.getElementById('student-question-lecture');if(!select)return;
       const readyLectures=lectures.filter(item=>item.status==='ready');studentReadyLectures=readyLectures;
-      select.innerHTML='<option value="">'+(readyLectures.length?'등록된 강의 선택':'분석 완료된 강의가 없습니다')+'</option>'+readyLectures.map(item=>{const used=studentQuestionUsage.get(item.id)||0;const exhausted=used>=3;return `<option value="${escapeHTML(item.id)}" ${exhausted?'disabled':''}>${escapeHTML(item.folder_name||'기본 폴더')} · ${escapeHTML(item.title)} · 해설 완료 ${used}/3회${exhausted?' (한도 사용)':''}</option>`}).join('');
+      const free=readyLectures.filter(item=>unlimitedStudentQuestions(item.id)).length;
+      const notice=document.getElementById('student-question-quota');
+      notice.textContent=unlimitedStudentQuestions()?'관리자 · 질문 무제한':
+        free&&free===readyLectures.length?'질문 무제한':
+        free?'무제한 표시가 있는 강의 외에는 강의별 질문 3회':'무료 이용 한도: 강의별 질문 3회';
+      select.innerHTML='<option value="">'+(readyLectures.length?'등록된 강의 선택':'분석 완료된 강의가 없습니다')+'</option>'+readyLectures.map(item=>{const used=studentQuestionUsage.get(item.id)||0;const exhausted=studentQuotaReached(item.id);return `<option value="${escapeHTML(item.id)}" ${exhausted?'disabled':''}>${escapeHTML(item.folder_name||'기본 폴더')} · ${escapeHTML(item.title)} · ${unlimitedStudentQuestions(item.id)?'질문 무제한':`해설 완료 ${used}/3회`}${exhausted?' (한도 사용)':''}</option>`}).join('');
     }
     async function functionErrorMessage(error,fallback){
       try{
@@ -2934,11 +3074,35 @@
       }catch(_){}
       return publicMessage(error,fallback);
     }
+    function studentProgress(label,seconds=0){
+      const button=document.getElementById('student-question-submit');
+      if(!label){
+        delete button.dataset.progress;
+        button.textContent=retryStudentQuestionId?'답변 다시 요청':'질문하기';
+        return;
+      }
+      const elapsed=seconds>=3?' · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):'';
+      const sameStage=button.dataset.progress===label;
+      button.dataset.progress=label;
+      if(!sameStage){
+        button.textContent=label;
+        const timer=document.createElement('span');
+        timer.setAttribute('aria-hidden','true');
+        button.append(timer);
+      }
+      button.lastElementChild.textContent=elapsed;
+    }
     async function generateStudentAnswer(questionId){
+      studentProgress('질문 전달 중…');
       let {data,error}=await authClient.functions.invoke('answer-student-question',{body:{questionId}});
       if(error)throw new Error(data?.error||await functionErrorMessage(error,'답변 요청에 실패했습니다.'));
-      data=await waitForAnswer(data);
+      const started=Date.now();
+      data=await waitForAnswer(data,status=>{
+        const label=status==='running'?'해설 생성 중…':'생성 대기 중…';
+        studentProgress(label,Math.floor((Date.now()-started)/1000));
+      });
       if(data?.error||typeof data?.answer!=='string'||!data.answer.trim())throw new Error(data?.error||'답변을 받지 못했습니다.');
+      studentProgress('해설 표시 중…');
       return data.answer;
     }
     function studentResultMessage(){
@@ -2989,41 +3153,43 @@
     function lockStudentQuestionInputs(locked){document.querySelectorAll('#student-question-form select,#student-question-form textarea,#student-question-form input').forEach(input=>input.disabled=locked)}
     async function retryStudentAnswer(state,button){
       if(!retryStudentQuestionId)return;
-      button.disabled=true;button.textContent='답변 생성 중…';state.textContent='저장된 질문의 답변을 확인하고 있습니다…';
+      button.disabled=true;state.textContent='';studentProgress('저장된 답변 확인 중…');
       try{
         const {data:stored,error:readError}=await authClient.from('student_questions').select('status,answer_text').eq('id',retryStudentQuestionId).maybeSingle();
         if(readError)throw readError;
-        if(stored?.status==='answered'&&stored.answer_text){await displayStudentAnswer(stored.answer_text,retryStudentQuestionId);recordAppAnalytics('student_answer_generated','source=lecture_profile');retryStudentQuestionId=null;document.getElementById('student-question-form').reset();lockStudentQuestionInputs(false);state.textContent=studentResultMessage();button.textContent='질문 등록';return}
+        if(stored?.status==='answered'&&stored.answer_text){await displayStudentAnswer(stored.answer_text,retryStudentQuestionId);recordAppAnalytics('student_answer_generated','source=lecture_profile');retryStudentQuestionId=null;document.getElementById('student-question-form').reset();lockStudentQuestionInputs(false);state.textContent=studentResultMessage();return}
         if(stored?.status==='processing')throw new Error('답변 생성이 아직 진행 중입니다. 잠시 기다린 뒤 다시 확인해 주세요.');
         const answer=await generateStudentAnswer(retryStudentQuestionId);
-        await displayStudentAnswer(answer,retryStudentQuestionId);if(answer)recordAppAnalytics('student_answer_generated','source=lecture_profile');retryStudentQuestionId=null;document.getElementById('student-question-form').reset();lockStudentQuestionInputs(false);state.textContent=studentResultMessage();button.textContent='질문 등록';
-      }catch(error){state.textContent=`질문은 저장됐지만 해설을 받지 못했습니다: ${publicMessage(error,'잠시 후 다시 요청해 주세요.')}`;button.textContent='답변 다시 요청'}
-      finally{button.disabled=false;void loadRecentQuestions()}
+        await displayStudentAnswer(answer,retryStudentQuestionId);if(answer)recordAppAnalytics('student_answer_generated','source=lecture_profile');retryStudentQuestionId=null;document.getElementById('student-question-form').reset();lockStudentQuestionInputs(false);state.textContent=studentResultMessage();
+      }catch(error){state.textContent=`질문은 저장됐지만 해설을 받지 못했습니다: ${publicMessage(error,'잠시 후 다시 요청해 주세요.')}`;}
+      finally{studentProgress(null);button.disabled=false;void loadRecentQuestions()}
     }
     async function submitStudentQuestion(event){
       event.preventDefault();const text=document.getElementById('student-question-text').value.trim();const file=document.getElementById('student-question-file').files[0];
       const state=document.getElementById('student-question-state');const button=document.getElementById('student-question-submit');
+      if(button.disabled)return;
       if(retryStudentQuestionId){await retryStudentAnswer(state,button);return}
       if(!text&&!file){state.textContent='질문 내용을 적거나 문제 사진을 선택해 주세요.';return}
       const lectureSelect=document.getElementById('student-question-lecture');const lectureId=lectureSelect.value;const lectureTitle=lectureSelect.selectedOptions[0]?.textContent||'';
       if(!lectureId){state.textContent='질문할 강의를 선택해 주세요.';return}
-      if((studentQuestionUsage.get(lectureId)||0)>=3){state.textContent='이 강의의 무료 질문 한도(3회)를 모두 사용했습니다.';return}
+      if(studentQuotaReached(lectureId)){state.textContent='이 강의의 무료 질문 한도(3회)를 모두 사용했습니다.';return}
       let mime=null;if(file){mime=inferredMime(file);if(!['image/jpeg','image/png','image/webp','application/pdf'].includes(mime)){state.textContent='JPG, PNG, WebP, PDF 파일만 올릴 수 있습니다.';return}if(file.size>10*1024*1024){state.textContent='문제 파일은 10MB 이하만 올릴 수 있습니다.';return}}
       document.getElementById('student-answer-result').hidden=true;
-      button.disabled=true;state.textContent='질문을 저장하고 해설을 준비하고 있습니다…';let path=null;let rowSaved=false;
+      button.disabled=true;state.textContent='';studentProgress(file?'파일 업로드 준비 중…':'질문 전달 중…');let path=null;let rowSaved=false;
       try{
         const user=await currentUserForUpload('student');const id=crypto.randomUUID();
-        if(file){path=`${user.id}/${id}/${safeFilename(file.name)}`;await uploadResumable('question-images',path,file,mime,percent=>{state.textContent=`문제 파일 업로드 중… ${percent}%`})}
+        if(file){path=`${user.id}/${id}/${safeFilename(file.name)}`;await uploadResumable('question-images',path,file,mime,percent=>studentProgress(`파일 업로드 중… ${percent}%`))}
+        studentProgress('질문 전달 중…');
         const {error}=await authClient.from('student_questions').insert({id,student_id:user.id,lecture_id:lectureId,lecture_title_snapshot:lectureTitle,question_text:text,image_path:path,original_filename:file?.name||null,mime_type:mime,size_bytes:file?.size||null,status:'submitted'});
         if(error)throw error;
-        rowSaved=true;retryStudentQuestionId=id;lockStudentQuestionInputs(true);state.textContent='강의 내용을 바탕으로 해설을 생성하고 있습니다…';button.textContent='해설 생성 중…';
+        rowSaved=true;retryStudentQuestionId=id;lockStudentQuestionInputs(true);
         const answer=await generateStudentAnswer(id);
-        await displayStudentAnswer(answer,id);if(answer)recordAppAnalytics('student_answer_generated','source=lecture_profile');retryStudentQuestionId=null;document.getElementById('student-question-form').reset();lockStudentQuestionInputs(false);state.textContent=studentResultMessage();button.textContent='질문 등록';
+        await displayStudentAnswer(answer,id);if(answer)recordAppAnalytics('student_answer_generated','source=lecture_profile');retryStudentQuestionId=null;document.getElementById('student-question-form').reset();lockStudentQuestionInputs(false);state.textContent=studentResultMessage();
       }catch(error){
         if(!rowSaved&&path)await authClient.storage.from('question-images').remove([path]).catch(()=>{});
-        if(rowSaved){state.textContent=`질문은 저장됐지만 해설을 받지 못했습니다: ${publicMessage(error,'잠시 후 답변을 다시 요청해 주세요.')}`;button.textContent='답변 다시 요청'}
+        if(rowSaved){state.textContent=`질문은 저장됐지만 해설을 받지 못했습니다: ${publicMessage(error,'잠시 후 답변을 다시 요청해 주세요.')}`;}
         else state.textContent=`질문 저장에 실패했습니다: ${publicMessage(error,'잠시 후 다시 시도해 주세요.')}`;
-      }finally{button.disabled=false;void loadRecentQuestions()}
+      }finally{studentProgress(null);button.disabled=false;void loadRecentQuestions()}
     }
     function setQuestionMode(mode,button){if(mode==='teacher'){go('teacher-profile-coming-soon');return}document.querySelectorAll('.mode-switch button').forEach(item=>item.classList.remove('active'));button.classList.add('active')}
     initializeRoute();

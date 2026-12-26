@@ -112,5 +112,26 @@ await q("update solit_answer_jobs set status='answered',answer='OK' where status
 await assert.rejects(queue(7),{code:'P0303'})
 await assert.rejects(submit(9),{code:'P0303'})
 assert.equal((await q("select count(*)::int n from student_questions where status='answered' and not unreadable"))[0].n,3)
+await db.exec(`alter table profiles add role text default 'student';
+alter table lectures add folder_name text default 'A';
+create table teacher_students(teacher_id uuid,student_id uuid,folder_names text[]);
+update profiles set role='teacher' where id in ('${t}','${admin}');
+insert into teacher_students values ('${t}','${u}',array['A']),('${admin}','${u}',array['A']);
+insert into lectures values ('${admin}','admin course','${admin}','A'),('${other}','hidden','${admin}','B');`)
+await db.exec(fs.readFileSync('supabase/migrations/20261226000100_admin_teacher_quota.sql','utf8'))
+await as(u)
+const mine=async()=> (await q('select solit_my_unlimited_lectures() ids'))[0].ids
+assert.deepEqual(await mine(),[admin])
+await assert.rejects(q(`select solit_unlimited_lectures_for('${u}')`),{code:'42501'})
+await as(other)
+assert.deepEqual(await mine(),[])
+await db.exec('reset role')
+await assert.rejects(submit(9),{code:'P0303'})
+await assert.rejects(queue(7),{code:'P0303'})
+await db.exec(`update profiles set is_admin=true where id='${t}'`)
+await submit(9)
+await queue(7)
+await db.exec("update teacher_students set folder_names=array['B']")
+await assert.rejects(queue(9),{code:'P0303'})
 await db.close()
 console.log('Post-review, dual reports, restrictions, resolution, retention and supplements passed')

@@ -75,7 +75,7 @@ Deno.serve(async req=>{
         }
       })(),
       probe("netlify",async()=>{
-        const r=await http(env("SOLIT_APP_URL")||"https://solve-like-my-teacher.netlify.app");
+        const r=await http(env("SOLIT_APP_URL")||"https://solit.co.kr");
         if(!r.ok||!(await r.text()).includes("SoLiT"))throw Error();
         return "홈페이지 HTTP 응답 정상";
       }),

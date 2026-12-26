@@ -74,7 +74,7 @@ def main():
         problems = ["Supabase health endpoint: unreachable or unconfigured"]
     # Independently check the public page even when Supabase is down.
     try:
-        with urlopen("https://solve-like-my-teacher.netlify.app/", timeout=15) as page:
+        with urlopen("https://solit.co.kr/", timeout=15) as page:
             if page.status != 200 or b"SoLiT" not in page.read(256_000):
                 raise ValueError()
     except Exception:

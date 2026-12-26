@@ -169,7 +169,7 @@ async function sendAnalysisCompleteEmail(service: ReturnType<typeof serviceClien
   if (userError || !recipient) throw new Error("분석 완료 알림을 받을 강사 이메일을 찾지 못했습니다.");
 
   const appUrl = Deno.env.get("SOLIT_APP_URL")?.trim()
-    || "https://solve-like-my-teacher.netlify.app/app.html#teacher-dashboard";
+    || "https://solit.co.kr/app.html#teacher-dashboard";
   const title = String(lecture.title);
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",

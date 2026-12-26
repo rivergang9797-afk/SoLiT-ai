@@ -5,7 +5,7 @@
 1. Supabase 프로젝트를 만들고 **Project URL**과 **Publishable key**를 확인합니다. `service_role` 또는 secret key는 브라우저 설정에 넣지 않습니다.
 2. Supabase Dashboard의 **SQL Editor**에서 저장소의 `supabase/schema.sql`을 실행합니다.
 3. `website/supabase-config.js`의 `url`, `publishableKey`를 실제 값으로 바꿉니다. Publishable key는 브라우저에 공개되는 키이며, 접근 제어는 SQL의 RLS 정책이 담당합니다.
-4. Supabase Dashboard의 **Authentication → URL Configuration**에서 Site URL을 배포 도메인으로 지정하고, `https://solve-like-my-teacher.netlify.app/**`를 Redirect URLs에 추가합니다. 가입 확인 메일의 링크는 SoLiT 앱의 이메일 인증 완료 화면으로 돌아옵니다.
+4. Supabase Dashboard의 **Authentication → URL Configuration**에서 Site URL을 `https://solit.co.kr`로 지정하고, `https://solit.co.kr/app?auth=confirmed&role=teacher#auth-confirmed`, `https://solit.co.kr/app?auth=confirmed&role=student#auth-confirmed`, `https://solit.co.kr/app.html?auth=confirmed&role=teacher#auth-confirmed`, `https://solit.co.kr/app.html?auth=confirmed&role=student#auth-confirmed`를 Redirect URLs에 추가합니다. 가입 확인 메일의 링크는 SoLiT 앱의 이메일 인증 완료 화면으로 돌아옵니다.
 
 회원가입 화면에서 강사 또는 학생 역할을 선택해 계정을 만듭니다. 현재 역할 선택은 공개 가입이므로, 실제 서비스에서 강사 계정을 제한하려면 별도의 강사 승인 절차가 필요합니다.
 

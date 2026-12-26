@@ -3,3 +3,4 @@
 /GOOGLE_DRIVE_SETUP.md /404.html 404!
 /STUDENT_ANSWER_SETUP.md /404.html 404!
 /analytics/* /404.html 404!
+https://solve-like-my-teacher.netlify.app/* https://solit.co.kr/:splat 301!

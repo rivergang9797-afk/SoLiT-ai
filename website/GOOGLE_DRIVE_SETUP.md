@@ -40,7 +40,7 @@ Supabase Dashboard → Project Settings → Edge Functions → Secrets에서 다
 - `GOOGLE_CLIENT_ID`: Google OAuth Client ID
 - `GOOGLE_CLIENT_SECRET`: Google OAuth Client Secret
 - `GOOGLE_REDIRECT_URI`: 위의 Supabase 함수 주소
-- `GOOGLE_DRIVE_APP_REDIRECT_URL`: `https://solve-like-my-teacher.netlify.app/app.html?drive=connected#page-teacher-dashboard`
+- `GOOGLE_DRIVE_APP_REDIRECT_URL`: `https://solit.co.kr/app.html?drive=connected#page-teacher-dashboard`
 - `DRIVE_TOKEN_ENCRYPTION_KEY`: 위에서 생성한 Base64 키
 - `DRIVE_OPERATOR_USER_ID`: Supabase `auth.users`에서 확인한 SoLiT 운영자 계정 UUID
 
